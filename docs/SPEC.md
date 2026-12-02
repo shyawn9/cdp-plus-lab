@@ -229,6 +229,13 @@ whose stimuli are not in the release.
   in DRC, *grapheme–phoneme rules*). New or changed in CDP+, so keeping their own names: *graphemic buffer* (new) and
   *phonological output buffer* (DRC's phoneme system, changed to onset–vowel–coda slots with no null phoneme, pooling
   both routes).
+- **D18. The semantic system is dashed, and visible text never relies on the paper's figures** (user decision,
+  2026-12-02). The lab is for anyone, not only readers of the paper. Perry et al. draw the lexical–semantic route
+  dashed because it belongs to the theory but they chose not to build it: the role of meaning in reading aloud is
+  disputed, and leaving it out makes the rest of the model easier to test (pp. 278, 303). The lab draws the semantic
+  system and its links with a dashed outline, labels it "reading via word meaning · part of the theory · not built",
+  adds "Dashed: in the theory, not built" to the legend, and gives the reasons in its tooltip. No visible text says
+  "Figure 4"; citations give pages instead.
 - **D13. Two database entries.** `FALSE` and `TRUE` are upper-case in the release and are lower-cased here.
   The paper's remark that "a couple of errors in this database from CELEX … have been left in" (user guide)
   applies unchanged.
