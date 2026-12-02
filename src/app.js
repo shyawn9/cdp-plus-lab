@@ -28,23 +28,23 @@ const player = createPlayer();
 
 // Component descriptions (hover + inspector), from the paper
 const INFO = {
-  feat: { title: 'Feature detectors', src: 'p. 279',
-    role: 'Eight position-specific sets of feature detectors, taken from DRC. The printed string is switched on here at cycle 1. An empty position is filled with the null letter, coded with all its features on, so every string is eight letters long.' },
-  let: { title: 'Letter nodes', src: 'pp. 279–282',
+  feat: { title: 'Visual feature units', src: 'p. 279',
+    role: 'Eight position-specific sets of visual feature units, taken from DRC. The printed string is switched on here at cycle 1. An empty position is filled with the null letter, coded with all its features on, so every string is eight letters long.' },
+  let: { title: 'Letter units', src: 'pp. 279–282',
     role: 'Eight sets of 27 nodes (26 letters + the null letter), shared by both routes. The lexical route uses them as they are, on every cycle. The sublexical route waits until letter 1 passes .21 (the rose line), then moves a three-letter attention window over them, one position every 15 cycles.' },
-  orth: { title: 'Orthographic lexicon', src: 'pp. 279–281',
+  orth: { title: 'Orthographic input lexicon', src: 'pp. 279–281',
     role: 'One unit for each of the 7,383 known spellings, as in DRC. The cells of each candidate show which letter positions excite it (amber) or inhibit it (violet). Every unit inhibits every other, and each carries a frequency bias, so common words rise sooner. An active spelling excites its pronunciation strongly (1.40) and feeds its own letters back.' },
-  phon: { title: 'Phonological lexicon', src: 'pp. 280, 284',
+  phon: { title: 'Phonological output lexicon', src: 'pp. 280, 284',
     role: 'One unit for each of the 6,663 known pronunciations, with phonological (spoken) frequencies. Its cells are the eight onset, vowel and coda slots: amber where the phoneme now in the output buffer matches, violet where it does not. It sends its phonemes to the buffer and feeds back to its spelling (1.10). Feedback from the buffer is what lets a pseudohomophone find its base word.' },
   gbuf: { title: 'Graphemic buffer (with the graphemic parser)', src: 'pp. 279–283',
     role: 'New in CDP+. The letters selected so far are grouped into graphemes, the largest first (tch before t, ea before e), and each grapheme is placed in a slot: three onset slots, one vowel slot, four coda slots. A grapheme in the buffer is fully active and stays active. Because the window is only three letters wide and moves one letter at a time, an early grouping can be wrong and is then revised.' },
-  tla: { title: 'TLA sublexical network', src: 'pp. 280–282, Appendix C',
+  tla: { title: 'Sublexical conversion system (TLA network)', src: 'pp. 280–282, Appendix C',
     role: 'The two-layer assembly network of CDP: 768 grapheme nodes connected directly to 344 phoneme nodes, with no hidden units, trained with the delta rule on 7,383 words. Lines show the learned connections in use now: rose excites, violet inhibits, thicker is stronger. Its output is graded: an inconsistent spelling activates several phonemes at once, each as strongly as the training words support it. Every input connects to every output, so a coda grapheme can change the vowel.' },
   phm: { title: 'Phonological output buffer', src: 'pp. 279–283',
     role: 'Where the two routes meet, drawn in the mix of their two colours. One bucket per onset, vowel and coda slot shows the strongest phoneme rising toward the criterion line. Lexical and sublexical input are added together in the same units; the bucket colour and the two small bars above it show which route is feeding it now (amber lexical, rose sublexical). Rival phonemes in a slot inhibit each other. There is no null phoneme, so the model stops by settling.' },
   speech: { title: 'Speech (naming)', src: 'p. 283',
     role: 'Processing stops when at least one phoneme is above the naming criterion and, in every slot where none is, nothing changed by .0023 or more since the last cycle. The pronunciation is the strongest phoneme of each slot; consonants must be above the criterion, the vowel is taken as it is. The latency is that cycle number.' },
-  sem: { title: 'Semantics', src: 'Fig. 4, p. 303',
+  sem: { title: 'Semantic system', src: 'Fig. 4, p. 303',
     role: 'Drawn dashed in Figure 4: the lexical–semantic route belongs to the theory but is not implemented in CDP+. It is shown here only so the whole figure is visible.' },
 };
 const EVENT_FOCUS = { visual: 'let', lex: 'orth', sub: 'gbuf', conflict: 'phm', crit: 'phm', named: null };
@@ -147,9 +147,9 @@ function derive(sim) {
 function deriveEvents(sim, onsets) {
   const ev = [], notices = [], F = sim.frames, w = sim.input, o = sim.options, P = o.params, crit = P.criterion;
   const push = (t, kind, text, key = false, focus) => ev.push({ t, kind, text, key, focus: focus === undefined ? EVENT_FOCUS[kind] : focus });
-  push(1, 'visual', `“${w}” is switched on at the feature detectors.`, true, 'feat');
-  push(2, 'visual', 'One cycle later the features reach the letter nodes. Each letter rises a little on every cycle, and nothing downstream waits for it to finish.', true, 'let');
-  if (o.lexicalRoute) push(3, 'lex', 'The lexical route is cascaded: the letters already feed the orthographic lexicon. Words are held down by their frequency bias until the letters are strong enough, so rare words start later.', true, 'orth');
+  push(1, 'visual', `“${w}” is switched on at the visual feature units.`, true, 'feat');
+  push(2, 'visual', 'One cycle later the features reach the letter units. Each letter rises a little on every cycle, and nothing downstream waits for it to finish.', true, 'let');
+  if (o.lexicalRoute) push(3, 'lex', 'The lexical route is cascaded: the letters already feed the orthographic input lexicon. Words are held down by their frequency bias until the letters are strong enough, so rare words start later.', true, 'orth');
 
   // the parser's steps: window moves, graphemes placed or revised, and what the network's output does in response
   if (o.sublexicalRoute) {
@@ -200,13 +200,13 @@ function deriveEvents(sim, onsets) {
   for (const f of F) {
     if (o.lexicalRoute) {
       const [oi, ov] = argmax(f.orth, 0, model.W);
-      if (f.t === onsets.orth.active && ov > 0) { push(f.t, 'lex', `The orthographic lexicon first responds: ${model.orthWords[oi].toUpperCase()} becomes active while the letters are still rising.`, true, 'orth'); lastO = oi; }
-      else if (ov > 0.08 && oi !== lastO && nO < 4) { push(f.t, 'lex', `Orthographic lexicon: ${model.orthWords[oi].toUpperCase()} takes the lead (${num(ov)}).`); lastO = oi; nO++; }
+      if (f.t === onsets.orth.active && ov > 0) { push(f.t, 'lex', `The orthographic input lexicon first responds: ${model.orthWords[oi].toUpperCase()} becomes active while the letters are still rising.`, true, 'orth'); lastO = oi; }
+      else if (ov > 0.08 && oi !== lastO && nO < 4) { push(f.t, 'lex', `Orthographic input lexicon: ${model.orthWords[oi].toUpperCase()} takes the lead (${num(ov)}).`); lastO = oi; nO++; }
       const [u, uv] = argmax(f.phon, 0, model.U);
       if (f.t === onsets.phon.active && uv > 0) {
         const viaBuffer = f.t < (onsets.orth.active || 1e9) + 1 || model.p2o[u].every(x => f.orth[x] <= 0);
-        push(f.t, 'lex', viaBuffer ? `The phonological lexicon responds to the phonemes in the output buffer: /${ipaStr(model.phonForms[u])}/ (${model.p2o[u].map(x => model.orthWords[x].toUpperCase()).join(', ')}) starts to rise through feedback, not through its spelling.` : `One step further along the lexical route: the pronunciation /${ipaStr(model.phonForms[u])}/ starts to rise, and begins sending its phonemes to the output buffer.`, true, 'phon'); lastP = u;
-      } else if (uv > 0.08 && u !== lastP && nP < 4) { push(f.t, 'lex', `Phonological lexicon: /${ipaStr(model.phonForms[u])}/ takes the lead (${num(uv)}).`, false, 'phon'); lastP = u; nP++; }
+        push(f.t, 'lex', viaBuffer ? `The phonological output lexicon responds to the phonemes in the output buffer: /${ipaStr(model.phonForms[u])}/ (${model.p2o[u].map(x => model.orthWords[x].toUpperCase()).join(', ')}) starts to rise through feedback, not through its spelling.` : `One step further along the lexical route: the pronunciation /${ipaStr(model.phonForms[u])}/ starts to rise, and begins sending its phonemes to the output buffer.`, true, 'phon'); lastP = u;
+      } else if (uv > 0.08 && u !== lastP && nP < 4) { push(f.t, 'lex', `Phonological output lexicon: /${ipaStr(model.phonForms[u])}/ takes the lead (${num(uv)}).`, false, 'phon'); lastP = u; nP++; }
     }
     for (let s = 0; s < NSLOT; s++) {
       if (conflictSeen.has(s)) continue;
@@ -301,7 +301,7 @@ function stimulusHTML() {
   h += `<dt>Network alone gives</dt><dd>/${ipaStr(c.subPron)}/${c.subNamed ? '' : ' (no response)'}</dd>`;
   h += `</dl><h2 style="margin-top:6px">Response</h2><div class="pron" id="pron">—</div><dl class="kv"><dt>Naming latency</dt><dd>${r.named ? r.cycle + ' cycles' : 'no response'}</dd><dt>Criterion</dt><dd>${state.opts.params.criterion}</dd></dl>`;
   if (c.problems.length) h += `<p class="note" style="color:var(--lexical)">${c.problems.map(p => esc(p.text)).join(' ')} CDP+ is limited to one-syllable strings (p. 304).</p>`;
-  else if (!c.lexical && c.subPron && r.named && r.pronunciation !== c.subPron) h += `<p class="note">The two routes together gave a different answer from the network alone: words that sound similar became active in the phonological lexicon and added their phonemes. The paper calls this a lexicalisation error and tuned feedback to keep it rare (pp. 283–284).</p>`;
+  else if (!c.lexical && c.subPron && r.named && r.pronunciation !== c.subPron) h += `<p class="note">The two routes together gave a different answer from the network alone: words that sound similar became active in the phonological output lexicon and added their phonemes. The paper calls this a lexicalisation error and tuned feedback to keep it rare (pp. 283–284).</p>`;
   return h;
 }
 
@@ -323,7 +323,7 @@ const componentOf = u => ({ letter: 'let', orth: 'orth', phon: 'phon', phoneme: 
 function unitTitle(u) {
   if (u.type === 'orth') return `Word unit ${model.orthWords[u.id].toUpperCase()}`;
   if (u.type === 'phon') return `Pronunciation unit /${ipaStr(model.phonForms[u.id])}/`;
-  if (u.type === 'letter') return `Letter node “${letterSym(u.id)}”, position ${u.p + 1}`;
+  if (u.type === 'letter') return `Letter unit “${letterSym(u.id)}”, position ${u.p + 1}`;
   if (u.type === 'phoneme') return `Buffer phoneme /${phonSym(u.id)}/, slot ${SLOT_NAMES[u.p]}`;
   if (u.type === 'tla') return `Network output /${phonSym(u.id)}/, slot ${SLOT_NAMES[u.s]}`;
   return '';
@@ -378,7 +378,7 @@ function inputsOf(u, k) {
     for (let s = 0; s < NSLOT; s++) { const ph = model.phonSlot[u.id * NSLOT + s]; if (ph !== NONE) exc += f.phonemes[s * NPH + ph]; }
     let fo = 0; for (const x of model.p2o[u.id]) fo += f.orth[x];
     const on = o.lexicalRoute ? 1 : 0;
-    add('From its spelling (orthographic lexicon)', on * P.orthPhonExc * fo, 'exc'); add('Buffer phonemes that match (feedback)', on * P.phonemePhonExc * exc, 'exc'); add('Buffer phonemes that do not match', -on * P.phonemePhonInh * (tot - exc), 'inh');
+    add('From its spelling (orthographic input lexicon)', on * P.orthPhonExc * fo, 'exc'); add('Buffer phonemes that match (feedback)', on * P.phonemePhonExc * exc, 'exc'); add('Buffer phonemes that do not match', -on * P.phonemePhonInh * (tot - exc), 'inh');
     add('Competition from other pronunciations', -on * P.phonPhonInh * (state.run.phonSum[k] - f.phon[u.id]), 'inh'); add('Spoken-frequency bias (constant)', on * model.phonLogF[u.id] * P.frequencyScale, 'inh');
   } else if (u.type === 'letter') {
     let match = 0; const fin = model.letterFeat[state.sim.inputLetters[u.p]], fl = model.letterFeat[u.id]; for (let i = 0; i < NFEAT; i++) if (fin[i] === fl[i]) match++;
@@ -387,7 +387,7 @@ function inputsOf(u, k) {
     add('Feedback from words containing it here', P.orthLetterExc * fb, 'exc');
   } else if (u.type === 'phoneme') {
     const nx = frameAt(Math.min(k + 1, state.N)), i = u.p * NPH + u.id; let s = 0; for (let l = 0; l < NPH; l++) s += f.phonemes[u.p * NPH + l];
-    add('Lexical route (phonological lexicon)', nx.lexIn[i], nx.lexIn[i] < 0 ? 'inh' : 'exc'); add(`TLA network (${num(P.tlaExc, 3)} × its output)`, nx.tlaIn[i], 'sub'); add('Other phonemes in this slot', -P.phonemePhonemeInh * (s - f.phonemes[i]), 'inh');
+    add('Lexical route (phonological output lexicon)', nx.lexIn[i], nx.lexIn[i] < 0 ? 'inh' : 'exc'); add(`TLA network (${num(P.tlaExc, 3)} × its output)`, nx.tlaIn[i], 'sub'); add('Other phonemes in this slot', -P.phonemePhonemeInh * (s - f.phonemes[i]), 'inh');
   } else if (u.type === 'tla') {
     const ps = f.ps, oi = u.s * NPH + u.id;
     for (let j = 0; j < NSLOT; j++) {
@@ -473,10 +473,10 @@ function drawTimelineBase() {
   const marks = state.sim.steps.filter(s => s.got).map(s => ({ c: s.t, label: s.got > 1 ? s.letters : s.letters[s.letters.length - 1] }));
   timeline.drawBase([
     { name: 'Letters', short: 'Letters', color: '#6fe3ff', type: 'level', values: m.let, onset: on.let.active },
-    { name: 'Orthographic lexicon', short: 'Orth. lexicon', color: '#ffb547', type: 'level', values: m.orth, onset: on.orth.active },
-    { name: 'Phonological lexicon', short: 'Phon. lexicon', color: '#ffb547', type: 'level', values: m.phon, onset: on.phon.active },
+    { name: 'Orthographic input lexicon', short: 'Orth. lexicon', color: '#ffb547', type: 'level', values: m.orth, onset: on.orth.active },
+    { name: 'Phonological output lexicon', short: 'Phon. lexicon', color: '#ffb547', type: 'level', values: m.phon, onset: on.phon.active },
     { name: 'Graphemic parser', short: 'Parser', color: '#ff5aa0', type: 'steps', values: m.gbuf, marks },
-    { name: 'TLA network output', short: 'TLA output', color: '#ff5aa0', type: 'level', values: m.tla, onset: on.tla.active },
+    { name: 'Sublexical conversion', short: 'Conversion', color: '#ff5aa0', type: 'level', values: m.tla, onset: on.tla.active },
     { name: 'Output buffer', short: 'Buffer', color: '#ff8774', type: 'level', values: m.phm, onset: on.phm.active },
   ], r.named ? r.cycle : 0);
   void w;
@@ -607,13 +607,13 @@ function doHover() {
   if (!hoverDirty || !pointer || downAt && pointer.buttons) return; hoverDirty = false;
   const p = stage.pick(pointer.clientX, pointer.clientY), u = stage.resolve(p.unit), k = Math.floor(player.t), P = state.opts.params, ps = frameAt(k).ps;
   let html = null;
-  if (u && u.type === 'feat') { const li = state.sim.inputLetters[u.p], n = model.letterFeat[li].reduce((a, b) => a + b, 0); html = tipHTML(`Feature detectors, position ${u.p + 1}`, 'Fourteen strokes can make up a letter. The dots show which are on for the letter printed here.', player.t >= 1 ? `input “${letterSym(li)}”: ${n} of 14 features on${li === 26 ? ' (null letter)' : ''}` : 'not yet switched on (cycle 1)', 'p. 279'); }
-  else if (u && u.type === 'letter') { const a = buf.letters[u.p * NLET + u.id]; html = tipHTML(`Letter node “${letterSym(u.id)}”, position ${u.p + 1}`, 'Fill level = activation. Fed by its features, and fed back by active words that contain it here. The rose line is the level letter 1 must pass before graphemic parsing starts.', `activation ${f3(a)} at cycle ${k} · ${a > P.letterThreshold ? 'above' : 'below'} ${num(P.letterThreshold)}`, 'pp. 279, 282', 'Click to see its inputs'); }
+  if (u && u.type === 'feat') { const li = state.sim.inputLetters[u.p], n = model.letterFeat[li].reduce((a, b) => a + b, 0); html = tipHTML(`Visual feature units, position ${u.p + 1}`, 'Fourteen strokes can make up a letter. The dots show which are on for the letter printed here.', player.t >= 1 ? `input “${letterSym(li)}”: ${n} of 14 features on${li === 26 ? ' (null letter)' : ''}` : 'not yet switched on (cycle 1)', 'p. 279'); }
+  else if (u && u.type === 'letter') { const a = buf.letters[u.p * NLET + u.id]; html = tipHTML(`Letter unit “${letterSym(u.id)}”, position ${u.p + 1}`, 'Fill level = activation. Fed by its features, and fed back by active words that contain it here. The rose line is the level letter 1 must pass before graphemic parsing starts.', `activation ${f3(a)} at cycle ${k} · ${a > P.letterThreshold ? 'above' : 'below'} ${num(P.letterThreshold)}`, 'pp. 279, 282', 'Click to see its inputs'); }
   else if (u && u.type === 'phoneme') { const i = u.p * NPH + u.id; html = tipHTML(`Buffer phoneme /${phonSym(u.id)}/, slot ${SLOT_NAMES[u.p]}`, 'Fill level = activation; colour = which route is feeding it now. The two routes add up in this one unit.', `activation ${f3(buf.phonemes[i])} at cycle ${k}\nfrom the lexical route  ${buf.lexIn[i].toFixed(4)}\nfrom the TLA network    ${buf.tlaIn[i].toFixed(4)}`, 'p. 283', 'Click to see its inputs'); }
   else if (u && u.type === 'orth') html = tipHTML(`Word unit ${model.orthWords[u.id].toUpperCase()}`, 'Cells: amber where the letter in that position excites this word, violet where it inhibits it. Bar: activation.', `activation ${f3(buf.orth[u.id])} · written frequency ${model.orthFreq[u.id].toLocaleString()}`, 'pp. 279–280', 'Click to see its inputs');
   else if (u && u.type === 'phon') html = tipHTML(`Pronunciation unit /${ipaStr(model.phonForms[u.id])}/`, `Linked with ${model.p2o[u.id].map(w => model.orthWords[w].toUpperCase()).join(', ')}. Cells are the eight slots (O1 O2 O3 V C1–C4): amber where the buffer's phoneme matches, violet where it does not.`, `activation ${f3(buf.phon[u.id])} · spoken frequency ${model.phonFreq[u.id].toLocaleString()}`, 'pp. 280, 284', 'Click to see its inputs');
   else if (u && (u.type === 'gslot' || u.type === 'gin')) { const node = ps.parse.slots[u.s]; html = tipHTML(node >= 0 ? `Grapheme node “${graphSym(node)}” in ${SLOT_NAMES[u.s]}` : `${SLOT_NAMES[u.s]}: the ${SLOT_LONG[u.s]}`, node >= 0 ? 'An input node of the network. It is fully active (1.0) from the moment the parser places it. Its strongest learned connections:' : 'Empty. Each slot has 96 grapheme nodes (26 letters + 70 complex graphemes); at most one is active.', node >= 0 ? connList(u.s, node) : null, 'pp. 280–281'); }
-  else if (u && u.type === 'gletter') { const at = state.run.T0 ? state.run.T0 + u.p * P.parseInterval : 0, r = state.sim.result; html = tipHTML(`Letter position ${u.p + 1}, as seen by the parser`, state.opts.parallel ? 'In the parallel version every letter is taken at the same moment.' : `The attention window reaches this position ${at ? `at cycle ${at}` : 'only after parsing starts'}. Until then the sublexical route cannot use it, whatever the letter nodes are doing.`, r.named && at > r.cycle && !state.opts.parallel ? `never reached in this run: named at cycle ${r.cycle}, before cycle ${at}` : null, 'p. 282'); }
+  else if (u && u.type === 'gletter') { const at = state.run.T0 ? state.run.T0 + u.p * P.parseInterval : 0, r = state.sim.result; html = tipHTML(`Letter position ${u.p + 1}, as seen by the parser`, state.opts.parallel ? 'In the parallel version every letter is taken at the same moment.' : `The attention window reaches this position ${at ? `at cycle ${at}` : 'only after parsing starts'}. Until then the sublexical route cannot use it, whatever the letter units are doing.`, r.named && at > r.cycle && !state.opts.parallel ? `never reached in this run: named at cycle ${r.cycle}, before cycle ${at}` : null, 'p. 282'); }
   else if (u && u.type === 'tla') { const a = ps.tla[u.s * NPH + u.id]; html = tipHTML(`Network output /${phonSym(u.id)}/, slot ${SLOT_NAMES[u.s]}`, 'One of the 43 phoneme nodes of this slot. Its strength reflects how consistently the graphemes now in the buffer went with this phoneme in the training words.', `output ${f3(a)} → sends ${(P.tlaExc * a).toFixed(4)} to the buffer on every cycle\nall candidates here: ${candText(ps.tla, u.s, 4)}`, 'pp. 281–283, Appendix C', 'Click to see the weights behind it'); }
   else if (p.conn) { const c = p.conn; html = tipHTML(`Learned connection: “${graphSym(c.node)}” in ${SLOT_NAMES[c.from]} → /${phonSym(c.ph)}/ in ${SLOT_NAMES[c.to]}`, c.from === c.to ? 'A grapheme feeding a phoneme in its own slot.' : 'A connection across slots: this is how the surrounding letters change a phoneme (context).', `weight ${c.w >= 0 ? '+' : '−'}${Math.abs(c.w).toFixed(3)} · ${c.w >= 0 ? 'excites' : 'inhibits'}`, 'p. 281, Appendix C'); }
   else if (p.pipe && stage.pipes[p.pipe]) { const inf = stage.pipes[p.pipe].info; html = tipHTML(inf.title, inf.role, null, 'Fig. 4, Appendix B'); }

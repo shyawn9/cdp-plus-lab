@@ -13,22 +13,22 @@ const NROW = 5, NCAND = 3, MAXLINES = 220;
 // Layout (docs/SPEC.md D14–D16). Tiers run top to bottom in processing order, as in every lab of the series:
 //   1. shared input  – feature and letter levels (from DRC), which feed both routes (pp. 279, 282)
 //   2. the two routes, side by side, each a framed group: the lexical route on the left, which is DRC's
-//      interactive-activation network up to the phonological lexicon (p. 280), and the sublexical route on the right,
+//      interactive-activation network up to the phonological output lexicon (p. 280), and the sublexical route on the right,
 //      CDP's two-layer network given a graphemic buffer and serial parsing (pp. 279–282). Each route's first stage
-//      (orthographic lexicon | graphemic buffer) starts on the same line; their last stages end on the same line.
+//      (orthographic input lexicon | graphemic buffer) starts on the same line; their last stages end on the same line.
 //   3. where the routes meet – the phonological output buffer, where their activation is summed (pp. 279, 283).
 // Components of one group sit close together; groups are separated by wider gaps and drawn as tinted frames.
 const Y0 = 13.2;                      // world y of the top edge of the input group
 export const LAYOUT = {
-  feat: { x: 0, y: Y0 - 1.3, w: 11.6, h: 2.0, title: 'Feature detectors', color: 'visual' },
-  let: { x: 0, y: Y0 - 4.4, w: 11.6, h: 3.0, title: 'Letter nodes', color: 'visual' },
-  orth: { x: -13.4, y: Y0 - 11.05, w: 9.6, h: 5.5, title: 'Orthographic lexicon', color: 'lexical' },
-  phon: { x: -13.4, y: Y0 - 17.35, w: 9.6, h: 5.5, title: 'Phonological lexicon', color: 'lexical' },
+  feat: { x: 0, y: Y0 - 1.3, w: 11.6, h: 2.0, title: 'Visual feature units', color: 'visual' },
+  let: { x: 0, y: Y0 - 4.4, w: 11.6, h: 3.0, title: 'Letter units', color: 'visual' },
+  orth: { x: -13.4, y: Y0 - 11.05, w: 9.6, h: 5.5, title: 'Orthographic input lexicon', color: 'lexical' },
+  phon: { x: -13.4, y: Y0 - 17.35, w: 9.6, h: 5.5, title: 'Phonological output lexicon', color: 'lexical' },
   gbuf: { x: 15.7, y: Y0 - 10.5, w: 15.4, h: 4.4, title: 'Graphemic buffer', color: 'sub' },
-  tla: { x: 15.7, y: Y0 - 17.0, w: 15.4, h: 6.2, title: 'TLA sublexical network', color: 'sub' },
+  tla: { x: 15.7, y: Y0 - 17.0, w: 15.4, h: 6.2, title: 'Sublexical conversion system', sub: 'TLA network · learned', color: 'sub' },
   phm: { x: 0, y: Y0 - 23.1, w: 11.6, h: 4.8, title: 'Phonological output buffer', color: 'pool' },
   speech: { x: 10.6, y: Y0 - 23.1, w: 6.6, h: 2.6, title: 'Speech', color: 'ok' },
-  sem: { x: -4.6, y: Y0 - 14.2, w: 5.2, h: 2.4, title: 'Semantics', color: 'faint', ghost: true },
+  sem: { x: -4.6, y: Y0 - 14.2, w: 5.2, h: 2.4, title: 'Semantic system', color: 'faint', ghost: true },
 };
 // The paper's own grouping of the components. pad = space around the members; left = extra room on the left
 // (the spelling ↔ sound links of the lexical route run there); the label sits in a band along the bottom edge.
@@ -38,7 +38,7 @@ export const GROUPS = {
     role: 'CDP+ takes these two levels unchanged from DRC’s interactive-activation network, where they belong to the lexical route (p. 279). The letter level is also the input to the sublexical route (p. 282), so they are drawn above both routes, in the colour of visual input.' },
   lex: { members: ['orth', 'phon'], color: 'lexical', left: 2.0, name: 'LEXICAL ROUTE', detail: 'DRC’s interactive-activation network', page: 'p. 280',
     title: 'Lexical route: DRC’s interactive-activation network',
-    role: 'The lexical route of CDP+ is DRC’s, unchanged up to and including the phonological lexicon (p. 280): localist whole-word units for spellings and for pronunciations, interactive, with feedback between levels. Only its frequencies (now spoken) and its output format changed. Both lexicons are drawn together in amber.' },
+    role: 'The lexical route of CDP+ is DRC’s, unchanged up to and including the phonological output lexicon (p. 280): localist whole-word units for spellings and for pronunciations, interactive, with feedback between levels. Only its frequencies (now spoken) and its output format changed. Both lexicons are drawn together in amber.' },
   sub: { members: ['gbuf', 'tla'], color: 'sub', name: 'SUBLEXICAL ROUTE', detail: 'CDP’s network + graphemic buffer and serial parsing', page: 'pp. 279–282',
     title: 'Sublexical route: new in CDP+',
     role: 'CDP’s two-layer assembly network (Zorzi et al., 1998), given the graphemic buffer of Houghton & Zorzi (2003) as its input layer and fed by serial, attention-driven parsing of the letters (pp. 279–282). It learns spelling–sound mappings instead of using rules. Drawn together in rose.' },
@@ -69,6 +69,8 @@ export function createStage(host) {
     const shadow = makePlate(L.w + 0.5, L.h + 0.5, { r: 0.45, color: '#04060b', opacity: 0.9 }); shadow.position.set(0.12, -0.14, -0.8); shadow.renderOrder = -1; g.add(shadow);
     const box = makeBox(L.w, L.h, { r: 0.32, border: 0.06, fill: L.ghost ? C.bg : C.panel, stroke: L.ghost ? C.faint : C.line, ro: 0.5 }); g.add(box);
     const title = makeLabel(L.title.toUpperCase(), { size: 0.4, weight: 700, align: 'left', color: L.ghost ? C.muted : C.text }); title.position.set(-L.w / 2 + 0.36, L.h / 2 - 0.5, 0.01); g.add(title);
+    // a subtitle names the model-specific mechanism when the component's shared name is a role (docs/SPEC.md D17)
+    if (L.sub) { const st = makeLabel(L.sub, { size: 0.3, weight: 500, align: 'left', color: C[L.color] }); st.position.set(-L.w / 2 + 0.36 + title.width() + 0.2, L.h / 2 - 0.5, 0.01); g.add(st); }
     const badge = makeLabel('', { size: 0.3, weight: 500, align: 'right', color: C.muted }); badge.position.set(L.w / 2 - 0.36, L.h / 2 - 0.5, 0.01); g.add(badge);
     const rule = new THREE.Mesh(new THREE.PlaneGeometry(L.w - 0.5, 0.025), flat('line')); rule.position.set(0, L.h / 2 - 0.94, 0.008); g.add(rule);
     addHit(g, L.w, L.h, 0, 0, { component: id }, 0.005);
@@ -93,7 +95,7 @@ export function createStage(host) {
     groups[id] = { ...G, x0, x1, y0, y1, frame };
   }
 
-  // ---- 1. feature detectors ------------------------------------------------------------------------
+  // ---- 1. visual feature units ------------------------------------------------------------------------
   const feat = { print: [], key: null };
   {
     const g = comps.feat.g;
@@ -108,7 +110,7 @@ export function createStage(host) {
     }
   }
 
-  // ---- 2. letter nodes, the .21 threshold, and the attention window that moves over them -----------
+  // ---- 2. letter units, the .21 threshold, and the attention window that moves over them -----------
   const letters = [], win = {};
   const LY = -0.2, LH = 1.24, tickY = LY - LH / 2 + 0.055 + 0.21 * (LH - 0.11);
   {
@@ -249,16 +251,16 @@ export function createStage(host) {
   const PATHS = [
     ['FLe', ['feat', 'bottom', -0.7], ['let', 'top', -0.7], 'exc', 'visual', 'featureLetterExc', 'vis', 'Features → letters (excitation)', 'Each feature excites every letter that has it. Features only send activation forward.'],
     ['FLi', ['feat', 'bottom', 0.7], ['let', 'top', 0.7], 'inh', 'inhib', 'featureLetterInh', 'vis', 'Features → letters (inhibition)', 'Each feature inhibits every letter that lacks it, so only the letter that fits all 14 features rises.'],
-    ['LOe', ['let', 'left', 0.5], ['orth', 'top', 3.4], 'exc', 'lexical', 'letterOrthExc', 'lex', 'Letters → orthographic lexicon (excitation)', 'A letter excites every word that has it in that position. Null letters count: every word is eight letters long.'],
-    ['LOi', ['let', 'left', -0.3], ['orth', 'top', 4.0], 'inh', 'inhib', 'letterOrthInh', 'lex', 'Letters → orthographic lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position. One wrong letter outweighs seven right ones, so spelling neighbours stay silent unless phonology feeds them.'],
-    ['OLe', ['orth', 'top', 4.55], ['let', 'left', -1.1], 'exc', 'lexical', 'orthLetterExc', 'fbO', 'Orthographic lexicon → letters (feedback)', 'Active words feed excitation back to their own letters. This is one of the feedback connections the feedforward version removes.'],
-    ['LG', ['let', 'right', 0.4], ['gbuf', 'top', -1.2], 'exc', 'sub', '@parse', 'sub', 'Letters → graphemic parser', 'Once the first letter passes .21, an attention window moves left to right over the letter nodes, one position per step. The most active letter in each position is selected and grouped into graphemes.'],
-    ['GT', ['gbuf', 'bottom', -1.0], ['tla', 'top', -1.0], 'exc', 'sub', '@full', 'sub', 'Graphemic buffer → TLA network', 'The buffer is the input layer of the network. A grapheme placed in a slot is fully active (1.0) and stays active, whatever the activation of its letters.'],
-    ['PPe', ['phon', 'right', 0.85], ['phm', 'top', -2.2], 'exc', 'lexical', 'phonPhonemeExc', 'lex', 'Phonological lexicon → output buffer (excitation)', 'An active pronunciation excites each of its phonemes in its onset, vowel and coda slots, all at once.'],
-    ['PPi', ['phon', 'right', 0.15], ['phm', 'top', -3.0], 'inh', 'inhib', 'phonPhonemeInh', 'lex', 'Phonological lexicon → output buffer (inhibition)', 'An active pronunciation weakly inhibits every phoneme it does not contain.'],
-    ['PhPe', ['phm', 'top', -3.8], ['phon', 'right', -0.55], 'exc', 'lexical', 'phonemePhonExc', 'fbP', 'Output buffer → phonological lexicon (feedback, excitation)', 'Phonemes in the buffer, whichever route put them there, excite every pronunciation that contains them in that slot. This is how a pseudohomophone finds its base word.'],
-    ['PhPi', ['phm', 'top', -4.6], ['phon', 'right', -1.25], 'inh', 'inhib', 'phonemePhonInh', 'fbP', 'Output buffer → phonological lexicon (feedback, inhibition)', 'Phonemes in the buffer inhibit every pronunciation that does not contain them in that slot.'],
-    ['TP', ['tla', 'left', -1.6], ['phm', 'top', 3.0], 'exc', 'sub', 'tlaExc', 'sub', 'TLA network → output buffer', 'Every output node of the network sends its activation × this weight to the same phoneme in the buffer, on every cycle. It adds to whatever the lexical route is sending.'],
+    ['LOe', ['let', 'left', 0.5], ['orth', 'top', 3.4], 'exc', 'lexical', 'letterOrthExc', 'lex', 'Letters → orthographic input lexicon (excitation)', 'A letter excites every word that has it in that position. Null letters count: every word is eight letters long.'],
+    ['LOi', ['let', 'left', -0.3], ['orth', 'top', 4.0], 'inh', 'inhib', 'letterOrthInh', 'lex', 'Letters → orthographic input lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position. One wrong letter outweighs seven right ones, so spelling neighbours stay silent unless phonology feeds them.'],
+    ['OLe', ['orth', 'top', 4.55], ['let', 'left', -1.1], 'exc', 'lexical', 'orthLetterExc', 'fbO', 'Orthographic input lexicon → letters (feedback)', 'Active words feed excitation back to their own letters. This is one of the feedback connections the feedforward version removes.'],
+    ['LG', ['let', 'right', 0.4], ['gbuf', 'top', -1.2], 'exc', 'sub', '@parse', 'sub', 'Letters → graphemic parser', 'Once the first letter passes .21, an attention window moves left to right over the letter units, one position per step. The most active letter in each position is selected and grouped into graphemes.'],
+    ['GT', ['gbuf', 'bottom', -1.0], ['tla', 'top', -1.0], 'exc', 'sub', '@full', 'sub', 'Graphemic buffer → sublexical conversion system', 'The buffer is the input layer of the network. A grapheme placed in a slot is fully active (1.0) and stays active, whatever the activation of its letters.'],
+    ['PPe', ['phon', 'right', 0.85], ['phm', 'top', -2.2], 'exc', 'lexical', 'phonPhonemeExc', 'lex', 'Phonological output lexicon → output buffer (excitation)', 'An active pronunciation excites each of its phonemes in its onset, vowel and coda slots, all at once.'],
+    ['PPi', ['phon', 'right', 0.15], ['phm', 'top', -3.0], 'inh', 'inhib', 'phonPhonemeInh', 'lex', 'Phonological output lexicon → output buffer (inhibition)', 'An active pronunciation weakly inhibits every phoneme it does not contain.'],
+    ['PhPe', ['phm', 'top', -3.8], ['phon', 'right', -0.55], 'exc', 'lexical', 'phonemePhonExc', 'fbP', 'Output buffer → phonological output lexicon (feedback, excitation)', 'Phonemes in the buffer, whichever route put them there, excite every pronunciation that contains them in that slot. This is how a pseudohomophone finds its base word.'],
+    ['PhPi', ['phm', 'top', -4.6], ['phon', 'right', -1.25], 'inh', 'inhib', 'phonemePhonInh', 'fbP', 'Output buffer → phonological output lexicon (feedback, inhibition)', 'Phonemes in the buffer inhibit every pronunciation that does not contain them in that slot.'],
+    ['TP', ['tla', 'left', -1.6], ['phm', 'top', 3.0], 'exc', 'sub', 'tlaExc', 'sub', 'Sublexical conversion system → output buffer', 'Every output node of the network sends its activation × this weight to the same phoneme in the buffer, on every cycle. It adds to whatever the lexical route is sending.'],
   ];
   // weight chips: curved pathways get their chip beside the end where the pathway still runs level, outside every group frame
   const CHIP_AT = { LOe: 'a-left', LOi: 'a-left', OLe: 'b-left', LG: 'a-right', PPe: 'a-right', PPi: 'a-right', PhPe: 'b-right', PhPi: 'b-right', TP: 'a-left' };
@@ -286,7 +288,7 @@ export function createStage(host) {
   const linkChipU = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipU.position.set(comps.orth.left + 0.4, lexGap, 0.45); scene.add(linkChipU);
   const linkChipD = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipD.position.set(comps.orth.left + 4.6, lexGap, 0.45); scene.add(linkChipD);
   addHit(scene, 2.6, lexHi.top - lexLo.bottom, comps.orth.left - 1.2, (lexHi.top + lexLo.bottom) / 2, { pipe: 'OP' }, 0.2);
-  pipes.OP = { info: { title: 'Orthographic ↔ phonological lexicon', role: 'Each spelling is linked to its pronunciation by excitation in both directions, with no inhibition between the two levels. Homophones share one pronunciation unit. The downward link is feedback, and the feedforward version removes it.' } };
+  pipes.OP = { info: { title: 'Orthographic ↔ phonological output lexicon', role: 'Each spelling is linked to its pronunciation by excitation in both directions, with no inhibition between the two levels. Homophones share one pronunciation unit. The downward link is feedback, and the feedforward version removes it.' } };
 
   scene.traverse(o => { if ((o.isMesh || o.isLine) && o.renderOrder === 0) o.renderOrder = 3; });
 
@@ -464,7 +466,7 @@ export function createStage(host) {
     else if (named && !ps.done) { gbB.setText(`stopped at cycle ${sim.result.cycle} · ${ps.letters.length} of ${word.length} letters parsed`); gbB.setColor(cOk); }
     else if (ps.done) { gbB.setText(ps.parallel ? `all ${ps.letters.length} letters parsed at cycle ${ps.T0}` : `whole string parsed · started at cycle ${ps.T0}`); gbB.setColor(cSub); }
     else { gbB.setText(`letter ${ps.letters.length} of ${word.length} · next in ${Math.max(1, ps.nextAt - cyc)} cycles`); gbB.setColor(cSub); }
-    comps.tla.badge.setText(!subOn ? 'route switched off' : ps.started ? `since cycle ${ps.T0} · × ${num(P.tlaExc, 3)} to the buffer` : 'two layers, no hidden units');
+    comps.tla.badge.setText(!subOn ? 'route switched off' : ps.started ? `× ${num(P.tlaExc, 3)} to the buffer` : 'two layers');
 
     const ppu = vp.pixelsPerUnit();
     const want = lodOn === null ? ppu > 38 : lodOn ? ppu > 34 : ppu > 38;

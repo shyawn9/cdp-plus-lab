@@ -222,6 +222,13 @@ whose stimuli are not in the release.
   coral (#ff8774, the mix of amber and rose) = the output buffer, because the paper's claim about it is that the two
   routes' activation is added together there (p. 283); green = only the naming criterion and named output; violet =
   inhibition. Before this, the output buffer was green, which in this series means "criterion reached".
+- **D17. Names shared across the series** (user decision, 2026-12-02). A component keeps its DRC name unless CDP+
+  changed it. Unchanged, so renamed to DRC's names: *visual feature units* (was "feature detectors"), *letter units*
+  (was "letter nodes"), *orthographic input lexicon*, *phonological output lexicon*, *semantic system*. Same role, so
+  given the shared role name with a subtitle for the mechanism: *sublexical conversion system* (subtitle *TLA network*;
+  in DRC, *grapheme–phoneme rules*). New or changed in CDP+, so keeping their own names: *graphemic buffer* (new) and
+  *phonological output buffer* (DRC's phoneme system, changed to onset–vowel–coda slots with no null phoneme, pooling
+  both routes).
 - **D13. Two database entries.** `FALSE` and `TRUE` are upper-case in the release and are lower-cased here.
   The paper's remark that "a couple of errors in this database from CELEX … have been left in" (user guide)
   applies unchanged.
@@ -234,3 +241,4 @@ whose stimuli are not in the release.
 - 2026-12-02: the diagram reads top to bottom (print at the top), matching the DRC lab, instead of Figure 4's
   bottom-up drawing (D14). This applies to every lab in the series.
 - 2026-12-02: spacing, position and colour follow the paper's theoretical grouping of the components (D15, D16).
+- 2026-12-02: component names are shared with the DRC lab and change only when the model changed the component (D17).
