@@ -19,7 +19,7 @@ flows. It is the second lab in a series; the first is the
 | Path | What it is |
 |---|---|
 | `docs/SPEC.md` | The model as the 2007 paper specifies it, with a page for every mechanism and parameter, and every place where we had to choose (D1–D13). |
-| `docs/MASTER_PROMPT.md` | The brief this lab was built to. |
+| `docs/MASTER_PROMPT.md` | The brief this lab was built to. Kept in this folder only (it describes the working setup, so it is left out of the public repository). |
 | `docs/index.html` | The built page GitHub Pages serves (one file, so a reload never mixes old and new code). |
 | `src/cdp.js` | **CDP+ only.** The simulation engine: lexical route, serial graphemic parsing, the two-layer network, pooling in the output buffer, the settling rule, and the paper's variants and lesions. |
 | `src/stage.js` | **CDP+ only.** The architecture drawn as in Figure 4: enclosed components, pathways with per-cycle pulses, the attention window, the graphemic buffer, the network's learned connections and graded output, the output-buffer buckets. |
