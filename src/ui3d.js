@@ -1,10 +1,12 @@
-// Small 3D drawing kit for the DRC Reading Lab: crisp text, enclosed panels, fill tiles and signal pipes.
+// Shared across the reading-model labs: a small 3D drawing kit (crisp text, enclosed panels, fill tiles, signal pipes).
+// Colour code of the series: cyan = visual input, amber = lexical route, rose = sublexical route, violet = inhibition,
+// green = criterion reached / named.
 import * as THREE from 'three';
 
 export const C = {
   bg: '#0a0d16', panel: '#111727', panelHi: '#182036', line: '#2c3554', lineHi: '#56628f',
   text: '#eef1fa', muted: '#8b95b3', faint: '#4a5474',
-  visual: '#6fe3ff', lexical: '#ffb547', gpc: '#ff5aa0', inhib: '#8f93ff', ok: '#6dfc9f', ext: '#42f5c8',
+  visual: '#6fe3ff', lexical: '#ffb547', sub: '#ff5aa0', inhib: '#8f93ff', ok: '#6dfc9f',
 };
 export const col = c => new THREE.Color(C[c] || c);
 const FONTS = { ui: '"Space Grotesk", "Noto Sans", system-ui, sans-serif', mono: '"JetBrains Mono", ui-monospace, monospace', ipa: '"Noto Sans", system-ui, sans-serif' };

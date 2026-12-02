@@ -1,23 +1,27 @@
-// The 3D architecture: enclosed components, explicit pathways, and everything inside them.
-// All values drawn here are read from the engine's recorded frames (see app.js → view).
+// CDP+-specific: the architecture of Figure 4 (p. 280) as enclosed components with explicit pathways, and
+// everything inside them. All values drawn here are read from the engine's recorded frames (see app.js → view).
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { C, col, makeLabel, makeBox, makePlate, Tile, Pipe, damp, setMaxAnisotropy } from './ui3d.js';
-import { NPOS, NLET, NFEAT, TABLE1, RULE_CATEGORIES } from './drc.js';
-import { model, NPH, BLANK_PH, ipa, ipaStr, letterSym, phonSym, RULE_COL, TIER_NAME, TIER_SHORT, argmax, topK } from './common.js';
+import { C, col, makeLabel, makeBox, makePlate, Tile, Pipe, damp } from './ui3d.js';
+import { createViewport } from './nav.js';
+import { NPOS, NLET, NFEAT, NSLOT, NPH, VSLOT, NONE, SLOT_NAMES } from './cdp.js';
+import { model, ipa, ipaStr, letterSym, phonSym, graphSym, num, argmax, topK } from './common.js';
 
-const PITCH = 1.3, slotX = p => (p - (NPOS - 1) / 2) * PITCH;
-const NROW = 5;
-// Layout follows Fig. 7: print at the top, lexical route on the left, GPC route on the right, phonemes below.
+const PITCH = 1.3, slotX = p => (p - (NPOS - 1) / 2) * PITCH;        // letter / phoneme positions
+const GP = 1.72, gX = s => (s - (NSLOT - 1) / 2) * GP;               // slots of the sublexical route
+const LP = 1.02, lX = p => (p - (NPOS - 1) / 2) * LP;                // letters taken by the parser
+const NROW = 5, NCAND = 3, MAXLINES = 220;
+// Layout follows Figure 4: print at the bottom, speech at the top, the lexical route on the left and the
+// sublexical route (graphemic buffer → TLA network) on the right, meeting in the phonological output buffer.
 export const LAYOUT = {
-  feat: { x: 0, y: 11.45, w: 11.6, h: 2.3, title: 'Visual feature units', color: 'visual' },
-  let: { x: 0, y: 7.0, w: 11.6, h: 3.2, title: 'Letter units', color: 'visual' },
-  orth: { x: -14.5, y: 0, w: 9.6, h: 7.2, title: 'Orthographic input lexicon', color: 'lexical' },
-  phon: { x: -2.3, y: 0, w: 9.6, h: 7.2, title: 'Phonological output lexicon', color: 'lexical' },
-  gpc: { x: 11.8, y: 0, w: 15, h: 7.2, title: 'Grapheme–phoneme rule system', color: 'gpc' },
-  phm: { x: 0, y: -7.7, w: 11.6, h: 4.6, title: 'Phoneme system', color: 'ok' },
-  speech: { x: 10.6, y: -7.7, w: 6.6, h: 2.8, title: 'Speech', color: 'ok' },
-  sem: { x: -12.6, y: -7.4, w: 5.8, h: 2.4, title: 'Semantic system', color: 'faint', ghost: true },
+  feat: { x: 0, y: -8.25, w: 11.6, h: 2.3, title: 'Feature detectors', color: 'visual' },
+  let: { x: 0, y: -4.9, w: 11.6, h: 3.0, title: 'Letter nodes', color: 'visual' },
+  orth: { x: -13.2, y: -6.3, w: 9.6, h: 6.2, title: 'Orthographic lexicon', color: 'lexical' },
+  phon: { x: -13.2, y: 0.7, w: 9.6, h: 6.2, title: 'Phonological lexicon', color: 'lexical' },
+  gbuf: { x: 16.6, y: -6.9, w: 15.4, h: 5.0, title: 'Graphemic buffer', color: 'sub' },
+  tla: { x: 16.6, y: 0.4, w: 15.4, h: 7.6, title: 'TLA sublexical network', color: 'sub' },
+  phm: { x: 0, y: 7.3, w: 11.6, h: 5.2, title: 'Phonological output buffer', color: 'ok' },
+  speech: { x: 11.4, y: 7.9, w: 6.6, h: 2.8, title: 'Speech', color: 'ok' },
+  sem: { x: 1.6, y: -0.3, w: 5.2, h: 2.4, title: 'Semantics', color: 'faint', ghost: true },
 };
 const vis = a => (a > 1e-4 ? Math.min(1, 0.3 + 0.7 * Math.sqrt(a)) : 0);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -26,94 +30,8 @@ const upGeo = new THREE.PlaneGeometry(1, 1); upGeo.translate(0, 0.5, 0);
 const flat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color: col(color), transparent: true, opacity, depthWrite: false });
 const WHITE = new THREE.Color('#ffffff'), TMP = new THREE.Color(), V = new THREE.Vector3();
 
-// ------------------------------------------------------------------------------------------
-// Navigation added on top of OrbitControls:
-//  * trackpad pinch zooms as readily as a two-finger scroll does (browsers report a pinch as tiny
-//    ctrl+wheel deltas, Safari as gesture events, so both are scaled up and replayed as ordinary wheel input);
-//  * a click-and-drag (one finger on a trackpad; the right button works too) grabs the diagram plane and pans it
-//    exactly under the pointer, with no easing. Nothing rotates: the diagram is flat. A click without a drag still selects.
-const PINCH_GAIN = 20;
-function installNavigation(host, canvas, camera, controls, stopFly) {
-  const replay = (src, deltaY) => canvas.dispatchEvent(new WheelEvent('wheel', {
-    deltaY: Math.max(-600, Math.min(600, deltaY)), deltaMode: 0, clientX: src.clientX, clientY: src.clientY, bubbles: true, cancelable: true,
-  }));
-  let lastPinchWheel = -1e9;
-  host.addEventListener('wheel', e => {
-    // a pinch arrives as ctrl+wheel with small pixel deltas; a mouse wheel with ctrl held sends whole notches
-    if (!e.ctrlKey || e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50) return;
-    e.preventDefault(); e.stopPropagation(); lastPinchWheel = performance.now();
-    replay(e, e.deltaY * PINCH_GAIN);
-  }, { capture: true, passive: false });
-  // Safari: pinch comes as gesture events carrying a cumulative scale
-  let gScale = 1;
-  host.addEventListener('gesturestart', e => { e.preventDefault(); gScale = 1; });
-  host.addEventListener('gesturechange', e => {
-    e.preventDefault();
-    const s = e.scale || 1, r = s / gScale; gScale = s;
-    if (performance.now() - lastPinchWheel < 200 || !(r > 0) || r === 1) return;   // already handled as wheel input
-    replay(e, -100 * Math.log(r) * PINCH_GAIN);
-  });
-  host.addEventListener('gestureend', e => e.preventDefault());
-
-  // drag to pan: the world point under the pointer when the button went down stays under the pointer
-  controls.mouseButtons.LEFT = -1; controls.mouseButtons.RIGHT = -1;   // OrbitControls does nothing on mouse drags
-  const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), grab = new THREE.Vector3(), hit = new THREE.Vector3();
-  const zPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), viewPlane = new THREE.Plane(), dir = new THREE.Vector3();
-  let plane = zPlane, panId = null, panMask = 2;
-  function cast(x, y, pl, out) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-    camera.updateMatrixWorld(); rc.setFromCamera(ndc, camera);
-    const p = rc.ray.intersectPlane(pl, out);
-    return p && p.distanceTo(camera.position) < 25 * camera.position.distanceTo(controls.target) ? p : null;
-  }
-  function end(e) {
-    if (panId === null || (e && e.pointerId !== panId)) return;
-    try { canvas.releasePointerCapture(panId); } catch (_) {}
-    panId = null; host.classList.remove('grabbing');
-  }
-  host.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('pointerdown', e => {
-    if ((e.button !== 0 && e.button !== 2) || e.pointerType === 'touch') return;
-    panMask = e.button === 0 ? 1 : 2;
-    plane = zPlane;
-    if (!cast(e.clientX, e.clientY, plane, grab)) {        // pointer off the diagram plane: use the plane facing the camera
-      camera.getWorldDirection(dir); plane = viewPlane.setFromNormalAndCoplanarPoint(dir, controls.target);
-      if (!cast(e.clientX, e.clientY, plane, grab)) return;
-    }
-    stopFly(); panId = e.pointerId; host.classList.add('grabbing');
-    try { canvas.setPointerCapture(panId); } catch (_) {}
-  });
-  canvas.addEventListener('pointermove', e => {
-    if (e.pointerId !== panId) return;
-    if (!(e.buttons & panMask)) { end(e); return; }
-    if (!cast(e.clientX, e.clientY, plane, hit)) return;
-    grab.sub(hit); camera.position.add(grab); controls.target.add(grab);   // grab - hit: shift that brings the point back
-    camera.updateMatrixWorld(); grab.add(hit);                              // restore the grabbed world point
-  });
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('lostpointercapture', end);
-}
-
 export function createStage(host) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
-  renderer.setClearColor(col('bg'), 1);
-  host.appendChild(renderer.domElement);
-  setMaxAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4));
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 1200);
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.dampingFactor = 0.09; controls.minDistance = 6; controls.maxDistance = 400;
-  controls.minAzimuthAngle = -0.9; controls.maxAzimuthAngle = 0.9; controls.minPolarAngle = 0.75; controls.maxPolarAngle = 2.3;
-  controls.zoomSpeed = 3.2; controls.zoomToCursor = true; controls.screenSpacePanning = true;
-  // The architecture is a flat diagram: rotating it shows nothing new, so the view always faces it head-on.
-  controls.enableRotate = false; controls.touches.ONE = THREE.TOUCH.PAN;
-  const fly = { on: false, T: new THREE.Vector3(), P: new THREE.Vector3() };
-  controls.addEventListener('start', () => { fly.on = false; });
-  installNavigation(host, renderer.domElement, camera, controls, () => { fly.on = false; });
-
+  const vp = createViewport(host), scene = vp.scene;
   const detail = [];                     // small captions, shown only when zoomed in far enough to read
   const fine = l => { detail.push(l); return l; };
   const hits = [];                       // meshes that answer hover / click
@@ -130,10 +48,11 @@ export function createStage(host) {
     const badge = makeLabel('', { size: 0.3, weight: 500, align: 'right', color: C.muted }); badge.position.set(L.w / 2 - 0.36, L.h / 2 - 0.5, 0.01); g.add(badge);
     const rule = new THREE.Mesh(new THREE.PlaneGeometry(L.w - 0.5, 0.025), flat('line')); rule.position.set(0, L.h / 2 - 0.94, 0.008); g.add(rule);
     addHit(g, L.w, L.h, 0, 0, { component: id }, 0.005);
-    comps[id] = { id, ...L, g, box, titleL: title, badge, act: 0, colorC: col(L.color), top: L.y + L.h / 2, bottom: L.y - L.h / 2 };
+    comps[id] = { id, ...L, g, box, titleL: title, badge, act: 0, colorC: col(L.color), top: L.y + L.h / 2, bottom: L.y - L.h / 2, left: L.x - L.w / 2, right: L.x + L.w / 2 };
   }
+  const cap = (g, text, x, y, color = C.muted, size = 0.24, align = 'left', weight = 600) => { const l = makeLabel(text, { size, weight, color, align }); l.position.set(x, y, 0.01); g.add(l); return l; };
 
-  // ---- 1. visual feature units -------------------------------------------------------------------
+  // ---- 1. feature detectors ------------------------------------------------------------------------
   const feat = { print: [], key: null };
   {
     const g = comps.feat.g;
@@ -148,210 +67,227 @@ export function createStage(host) {
     }
   }
 
-  // ---- 2. letter units -----------------------------------------------------------------------------
-  const letters = [];
+  // ---- 2. letter nodes, the .21 threshold, and the attention window that moves over them -----------
+  const letters = [], win = {};
+  const LY = -0.2, LH = 1.24, tickY = LY - LH / 2 + 0.055 + 0.21 * (LH - 0.11);
   {
     const g = comps.let.g;
     for (let p = 0; p < NPOS; p++) {
       const x = slotX(p);
-      const main = new Tile({ w: 1.04, h: 1.24, size: 0.72, font: 'mono', color: C.visual }); main.group.position.set(x, -0.14, 0.01); g.add(main.group);
-      const r1 = new Tile({ w: 0.48, h: 0.5, size: 0.3, font: 'mono', color: C.visual, r: 0.07 }); r1.group.position.set(x - 0.27, -1.17, 0.01); g.add(r1.group);
-      const r2 = new Tile({ w: 0.48, h: 0.5, size: 0.3, font: 'mono', color: C.visual, r: 0.07 }); r2.group.position.set(x + 0.27, -1.17, 0.01); g.add(r2.group);
-      addHit(g, 1.04, 1.24, x, -0.14, { unit: { type: 'letter', p, rank: 0 } });
-      addHit(g, 0.48, 0.5, x - 0.27, -1.17, { unit: { type: 'letter', p, rank: 1 } });
-      addHit(g, 0.48, 0.5, x + 0.27, -1.17, { unit: { type: 'letter', p, rank: 2 } });
-      letters.push({ main, rivals: [r1, r2], top: [26, 0, 0] });
+      const main = new Tile({ w: 1.04, h: LH, size: 0.72, font: 'mono', color: C.visual }); main.group.position.set(x, LY, 0.01); g.add(main.group);
+      const tick = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.035), flat('sub', 0.9)); tick.position.set(x, tickY, 0.03); tick.renderOrder = 6; g.add(tick);
+      addHit(g, 1.04, LH, x, LY, { unit: { type: 'letter', p } });
+      letters.push({ main, tick, top: 26 });
     }
+    win.g = new THREE.Group(); win.g.position.set(0, LY, 0.02); g.add(win.g);
+    win.sides = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flat('sub')); m.renderOrder = 6; win.g.add(m); return m; });
+    win.cdBg = new THREE.Mesh(leftGeo, flat('line')); win.cd = new THREE.Mesh(leftGeo, flat('sub')); g.add(win.cdBg, win.cd);
+    win.label = cap(g, '', 0, -1.22, C.sub, 0.25, 'left'); win.x = 0; win.w = 1.2; win.on = 0;
+    win.thr = cap(g, '.21', slotX(0) - 0.64, tickY, C.sub, 0.24, 'right');
   }
 
   // ---- 3 & 4. lexicons: named candidates, why each is supported or opposed, how active it is -------
   function buildLexicon(comp, kind) {
     const g = comp.g, rows = [];
-    const sub = fine(makeLabel('', { size: 0.25, weight: 500, color: C.muted, align: 'left' })); sub.position.set(-comp.w / 2 + 0.36, comp.h / 2 - 1.32, 0.01); g.add(sub);
-    comp.badge.position.y = comp.h / 2 - 1.32;   // the title is long, so the onset note goes on the line below it
-    const rowY = i => comp.h / 2 - 2.1 - i * 0.92;
-    const cx0 = -comp.w / 2 + 0.66, bx = cx0 + 7 * 0.66 + 0.5;
+    const sub = fine(makeLabel('', { size: 0.25, weight: 500, color: C.muted, align: 'left' })); sub.position.set(-comp.w / 2 + 0.36, comp.h / 2 - 1.3, 0.01); g.add(sub);
+    comp.badge.position.y = comp.h / 2 - 1.3;   // the onset note goes on the line below the title
+    const rowY = i => comp.h / 2 - 2.0 - i * 0.78;
+    const cx0 = -comp.w / 2 + 0.62, bx = cx0 + 7 * 0.62 + 0.48;
     for (let i = 0; i < NROW; i++) {
       const rg = new THREE.Group(); rg.position.set(0, rowY(i), 0.01); g.add(rg);
       const cells = [];
-      for (let k = 0; k < NPOS; k++) { const t = new Tile({ w: 0.6, h: 0.64, size: 0.38, font: kind === 'orth' ? 'mono' : 'ipa', r: 0.08, color: C.lexical }); t.group.position.set(cx0 + k * 0.66, 0, 0); rg.add(t.group); cells.push(t); }
-      const barBg = new THREE.Mesh(leftGeo, flat('bg')); barBg.scale.set(2.2, 0.34, 1); barBg.position.set(bx, 0, 0); rg.add(barBg);
-      const bar = new THREE.Mesh(leftGeo, flat('lexical')); bar.scale.set(0.001, 0.34, 1); bar.position.set(bx, 0, 0.004); rg.add(bar);
+      for (let k = 0; k < NPOS; k++) { const t = new Tile({ w: 0.56, h: 0.6, size: 0.36, font: kind === 'orth' ? 'mono' : 'ipa', r: 0.08, color: C.lexical }); t.group.position.set(cx0 + k * 0.62, 0, 0); rg.add(t.group); cells.push(t); }
+      const barBg = new THREE.Mesh(leftGeo, flat('bg')); barBg.scale.set(2.2, 0.32, 1); barBg.position.set(bx, 0, 0); rg.add(barBg);
+      const bar = new THREE.Mesh(leftGeo, flat('lexical')); bar.scale.set(0.001, 0.32, 1); bar.position.set(bx, 0, 0.004); rg.add(bar);
       const val = makeLabel('', { size: 0.34, font: 'mono', weight: 500, align: 'left', color: C.muted }); val.position.set(bx + 2.32, 0, 0.01); rg.add(val);
-      const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.7), flat('text', 0)); mark.position.set(-comp.w / 2 + 0.2, 0, 0); rg.add(mark);
-      addHit(rg, comp.w - 0.3, 0.84, 0, 0, { unit: { type: kind, row: i } });
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.66), flat('text', 0)); mark.position.set(-comp.w / 2 + 0.2, 0, 0); rg.add(mark);
+      addHit(rg, comp.w - 0.3, 0.74, 0, 0, { unit: { type: kind, row: i } });
       rows.push({ g: rg, cells, bar, val, mark, y: rowY(i), unit: -1 });
     }
-    const my = -comp.h / 2 + 0.42;
-    const mLabel = fine(makeLabel(`competition: every unit inhibits every other (−${kind === 'orth' ? TABLE1.orthOrthInh : TABLE1.phonPhonInh})`, { size: 0.23, weight: 500, color: C.inhib, align: 'left' }));
-    mLabel.position.set(-comp.w / 2 + 0.36, my, 0.01); g.add(mLabel);
-    const mBg = new THREE.Mesh(leftGeo, flat('bg')); mBg.scale.set(1.9, 0.18, 1); mBg.position.set(comp.w / 2 - 2.25, my, 0.01); g.add(mBg);
-    const mBar = new THREE.Mesh(leftGeo, flat('inhib')); mBar.scale.set(0.001, 0.18, 1); mBar.position.set(comp.w / 2 - 2.25, my, 0.014); g.add(mBar);
-    return { comp, kind, rows, rowY, sub, mBar, cands: [], barX: bx };
+    const my = -comp.h / 2 + 0.36;
+    const mLabel = fine(makeLabel('', { size: 0.23, weight: 500, color: C.inhib, align: 'left' })); mLabel.position.set(-comp.w / 2 + 0.36, my, 0.01); g.add(mLabel);
+    const mBg = new THREE.Mesh(leftGeo, flat('bg')); mBg.scale.set(1.9, 0.16, 1); mBg.position.set(comp.w / 2 - 2.25, my, 0.01); g.add(mBg);
+    const mBar = new THREE.Mesh(leftGeo, flat('inhib')); mBar.scale.set(0.001, 0.16, 1); mBar.position.set(comp.w / 2 - 2.25, my, 0.014); g.add(mBar);
+    return { comp, kind, rows, rowY, sub, mBar, mLabel, cands: [], barX: bx };
   }
   const orthLex = buildLexicon(comps.orth, 'orth'), phonLex = buildLexicon(comps.phon, 'phon');
 
-  // ---- 5. GPC rule system: the sublexical conversion stage ----------------------------------------
-  const gpc = { tray: [], brackets: [], ruleL: [], tierL: [], conn: [], out: [], outVal: [], ladder: [] };
-  const GX = -1.95, gX = p => GX + slotX(p);       // the eight slots sit in the left part of the box
+  // ---- 5. graphemic buffer: letters taken so far, grouped into graphemes, placed into O O O V C C C C ---
+  const gb = { slots: [], names: [], lets: [], brackets: [], conn: [], key: null };
   {
-    const c = comps.gpc, g = c.g, left = -c.w / 2 + 0.36;
-    const cap = (text, x, y, color = C.muted, size = 0.24, align = 'left') => { const l = makeLabel(text, { size, weight: 600, color, align }); l.position.set(x, y, 0.01); g.add(l); return l; };
-    fine(cap('LETTERS RECEIVED', left, 2.36));
-    gpc.clock = cap('', 3.35, 2.36, C.gpc, 0.32, 'right');
-    const trayY = 1.42;
+    const c = comps.gbuf, g = c.g;
+    gb.slotY = 0.62; gb.letY = -1.62; gb.brY = -1.04;
+    for (let s = 0; s < NSLOT; s++) {
+      const t = new Tile({ w: 1.42, h: 1.1, size: 0.56, font: 'mono', color: C.sub }); t.group.position.set(gX(s), gb.slotY, 0.01); g.add(t.group); gb.slots.push(t);
+      gb.names.push(cap(g, SLOT_NAMES[s], gX(s), gb.slotY - 0.82, C.muted, 0.32, 'center'));
+      addHit(g, 1.42, 1.5, gX(s), gb.slotY - 0.15, { unit: { type: 'gslot', s } });
+    }
     for (let p = 0; p < NPOS; p++) {
-      const t = new Tile({ w: 1.12, h: 1.3, size: 0.74, font: 'mono', color: C.visual }); t.group.position.set(gX(p), trayY, 0.01); g.add(t.group); gpc.tray.push(t);
-      addHit(g, 1.12, 1.3, gX(p), trayY, { unit: { type: 'gpcLetter', p } });
-    }
-    gpc.cdBg = new THREE.Mesh(leftGeo, flat('line')); gpc.cdBg.scale.set(1.12, 0.09, 1); g.add(gpc.cdBg);
-    gpc.cd = new THREE.Mesh(leftGeo, flat('gpc')); gpc.cd.scale.set(0.001, 0.09, 1); g.add(gpc.cd);
-    gpc.cdY = trayY - 0.8; gpc.trayY = trayY;
-    gpc.unseen = makeLabel('', { size: 0.27, weight: 600, color: C.ok }); gpc.unseen.position.set(0, 0.36, 0.01); g.add(gpc.unseen);
-    gpc.unseenBar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flat('ok', 0.8)); gpc.unseenBar.visible = false; g.add(gpc.unseenBar);
-    gpc.brY = 0.38; gpc.ruleY = -0.08; gpc.tierY = -0.5; gpc.outY = -1.85;
-    for (let i = 0; i < NPOS; i++) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flat('gpc')); b.position.set(0, gpc.brY, 0.01); b.visible = false; g.add(b); gpc.brackets.push(b);
-      const rl = makeLabel('', { size: 0.4, font: 'ipa', weight: 600 }); rl.position.set(0, gpc.ruleY, 0.01); g.add(rl); gpc.ruleL.push(rl);
-      const tl = fine(makeLabel('', { size: 0.24, weight: 600 })); tl.position.set(0, gpc.tierY, 0.01); g.add(tl); gpc.tierL.push(tl);
+      const t = new Tile({ w: 0.86, h: 0.84, size: 0.5, font: 'mono', color: C.visual, r: 0.08 }); t.group.position.set(lX(p), gb.letY, 0.01); g.add(t.group); gb.lets.push(t);
+      addHit(g, 0.86, 0.84, lX(p), gb.letY, { unit: { type: 'gletter', p } });
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flat('sub')); b.position.set(0, gb.brY, 0.01); b.visible = false; g.add(b); gb.brackets.push(b);
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
-      const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col('gpc'), transparent: true, opacity: 0.9 })); ln.visible = false; ln.frustumCulled = false; g.add(ln); gpc.conn.push(ln);
-      const o = new Tile({ w: 1.12, h: 1.3, size: 0.56, font: 'ipa', color: C.gpc }); o.group.position.set(gX(i), gpc.outY, 0.01); g.add(o.group); gpc.out.push(o);
-      const ov = fine(makeLabel('', { size: 0.23, font: 'mono', weight: 500, color: C.muted })); ov.position.set(gX(i), gpc.outY - 0.88, 0.01); g.add(ov); gpc.outVal.push(ov);
-      addHit(g, 1.12, 1.3, gX(i), gpc.outY, { unit: { type: 'gpcOut', p: i } });
+      const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col('sub'), transparent: true, opacity: 0.9 })); ln.visible = false; ln.frustumCulled = false; g.add(ln); gb.conn.push(ln);
     }
-    fine(cap('PHONEMES SENT ON · strength = .055 × mean activation of the letters used', left, -3.22, C.muted, 0.22));
-    const div = new THREE.Mesh(new THREE.PlaneGeometry(0.025, c.h - 1.4), flat('line')); div.position.set(3.72, -0.42, 0.008); g.add(div);
-    const rx = 4.05;
-    cap('RULE SEARCH ORDER', rx, 2.36, C.muted, 0.26);
-    ['multi', 'cs', 'two', 'mphon', 'sing'].forEach((tier, i) => {
-      const name = makeLabel('', { size: 0.34, weight: 600, color: C.muted, align: 'left' }); name.position.set(rx, 1.8 - i * 0.52, 0.01); g.add(name);
-      addHit(g, 3.3, 0.5, rx + 1.6, 1.8 - i * 0.52, { unit: { type: 'tier', tier } });
-      gpc.ladder.push({ tier, name, label: `${i + 1}  ${{ multi: 'multi-letter', cs: 'context-sensitive', two: 'two-letter', mphon: 'x → ks', sing: 'single letter' }[tier]}` });
-    });
-    gpc.outRule = makeLabel('then output rules', { size: 0.34, weight: 600, color: C.muted, align: 'left' }); gpc.outRule.position.set(rx, -0.86, 0.01); g.add(gpc.outRule);
-    addHit(g, 3.3, 0.5, rx + 1.6, -0.86, { unit: { type: 'tier', tier: 'out' } });
-    gpc.outRuleEx = makeLabel('', { size: 0.28, font: 'ipa', weight: 500, color: RULE_COL.out, align: 'left' }); gpc.outRuleEx.position.set(rx, -1.3, 0.01); g.add(gpc.outRuleEx);
-    gpc.lamp = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), flat('faint')); gpc.lamp.position.set(rx + 0.15, -1.96, 0.01); g.add(gpc.lamp);
-    gpc.halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 32), flat('ext', 0)); gpc.halo.position.copy(gpc.lamp.position); g.add(gpc.halo);
-    gpc.bodyL = makeLabel('', { size: 0.31, weight: 700, color: C.muted, align: 'left' }); gpc.bodyL.position.set(rx + 0.46, -1.96, 0.01); g.add(gpc.bodyL);
-    gpc.bodyS = fine(makeLabel('', { size: 0.2, weight: 500, color: C.muted, align: 'left' })); gpc.bodyS.position.set(rx + 0.46, -2.3, 0.01); g.add(gpc.bodyS);
-    addHit(g, 3.3, 0.7, rx + 1.6, -2.08, { unit: { type: 'body' } });
-    gpc.reparse = makeLabel('', { size: 0.33, font: 'ipa', weight: 700, color: C.gpc, align: 'left' }); gpc.reparse.position.set(rx, -2.86, 0.01); g.add(gpc.reparse);
-    gpc.reparseS = fine(makeLabel('', { size: 0.2, weight: 500, color: C.muted, align: 'left' })); gpc.reparseS.position.set(rx, -3.2, 0.01); g.add(gpc.reparseS);
+    fine(cap(g, 'LETTERS SELECTED BY THE PARSER', -c.w / 2 + 0.36, gb.letY, C.muted, 0.22));
+    gb.note = cap(g, '', 0, gb.letY - 0.66, C.ok, 0.28, 'center');
+    gb.lost = cap(g, '', lX(7) + 0.75, gb.brY, C.inhib, 0.26, 'left');
   }
 
-  // ---- 6. phoneme system: one bucket per position, filling toward the criterion --------------------
+  // ---- 6. the TLA network: active input nodes, their learned connections, graded output ----------------
+  const tla = { ins: [], cands: [], vals: [], lines: [], key: null, list: [] };
+  const candY = r => 2.14 - r * 0.7, IN_Y = -2.75, lineGeo = new THREE.PlaneGeometry(1, 1); lineGeo.translate(0.5, 0, 0);
+  {
+    const c = comps.tla, g = c.g;
+    for (let s = 0; s < NSLOT; s++) {
+      const t = new Tile({ w: 1.3, h: 0.74, size: 0.44, font: 'mono', color: C.sub, r: 0.09 }); t.group.position.set(gX(s), IN_Y, 0.01); g.add(t.group); tla.ins.push(t);
+      addHit(g, 1.3, 0.74, gX(s), IN_Y, { unit: { type: 'gin', s } });
+      const col3 = [], v3 = [];
+      for (let r = 0; r < NCAND; r++) {
+        const k = new Tile({ w: 0.74, h: 0.6, size: 0.36, font: 'ipa', color: C.sub, r: 0.08 }); k.group.position.set(gX(s) - 0.3, candY(r), 0.01); g.add(k.group); col3.push(k);
+        const v = makeLabel('', { size: 0.31, font: 'mono', weight: 500, color: C.muted, align: 'left' }); v.position.set(gX(s) + 0.13, candY(r), 0.01); g.add(v); v3.push(v);
+        addHit(g, 1.5, 0.64, gX(s), candY(r), { unit: { type: 'tla', s, rank: r } });
+      }
+      tla.cands.push(col3); tla.vals.push(v3);
+      fine(cap(g, SLOT_NAMES[s], gX(s), IN_Y - 0.56, C.muted, 0.2, 'center'));
+    }
+    tla.mesh = new THREE.InstancedMesh(lineGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.95 }), MAXLINES);
+    tla.mesh.renderOrder = 1.5; tla.mesh.frustumCulled = false; tla.mesh.count = 0; tla.mesh.position.z = 0.006; g.add(tla.mesh);
+    tla.inCap = fine(cap(g, 'INPUT LAYER · 8 slots × 96 grapheme nodes · the active node of each slot is shown, clamped at 1', c.w / 2 - 0.36, -3.55, C.muted, 0.2, 'right'));
+    fine(cap(g, 'OUTPUT LAYER · 8 slots × 43 phoneme nodes · the strongest three of each slot, with their activation', -c.w / 2 + 0.36, 2.67, C.muted, 0.2, 'left'));
+    tla.notice = cap(g, '', -c.w / 2 + 0.36, -3.52, C.sub, 0.3, 'left', 700);
+    tla.idle = cap(g, '', 0, -0.9, C.muted, 0.34, 'center', 500);
+  }
+
+  // ---- 7. phonological output buffer: one bucket per slot, filling toward the criterion ----------------
   const phm = [];
   {
-    const g = comps.phm.g, by = -0.42, bh = 2.2;
-    for (let p = 0; p < NPOS; p++) {
-      const x = slotX(p);
+    const g = comps.phm.g, by = 0.05, bh = 2.0;
+    for (let s = 0; s < NSLOT; s++) {
+      const x = slotX(s);
       const main = new Tile({ w: 0.8, h: bh, size: 0.5, font: 'ipa', color: C.lexical }); main.group.position.set(x - 0.17, by, 0.01); g.add(main.group);
-      const rival = new Tile({ w: 0.34, h: bh, size: 0.2, font: 'ipa', color: C.gpc, r: 0.07 }); rival.group.position.set(x + 0.44, by, 0.01); g.add(rival.group);
+      const rival = new Tile({ w: 0.34, h: bh, size: 0.2, font: 'ipa', color: C.sub, r: 0.07 }); rival.group.position.set(x + 0.44, by, 0.01); g.add(rival.group);
       const crit = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.035), flat('ok', 0.8)); crit.position.set(x + 0.02, 0, 0.02); crit.renderOrder = 6; g.add(crit);
-      const inLex = new THREE.Mesh(upGeo, flat('lexical')); inLex.position.set(x - 0.36, by + bh / 2 + 0.08, 0.01); inLex.scale.set(0.2, 0.001, 1); g.add(inLex);
-      const inGpc = new THREE.Mesh(upGeo, flat('gpc')); inGpc.position.set(x + 0.02, by + bh / 2 + 0.08, 0.01); inGpc.scale.set(0.2, 0.001, 1); g.add(inGpc);
-      const val = makeLabel('', { size: 0.3, font: 'mono', weight: 500, color: C.muted }); val.position.set(x - 0.17, by - bh / 2 - 0.32, 0.01); g.add(val);
+      const inLex = new THREE.Mesh(upGeo, flat('lexical')); inLex.position.set(x - 0.42, -2.42, 0.01); inLex.scale.set(0.22, 0.001, 1); g.add(inLex);
+      const inSub = new THREE.Mesh(upGeo, flat('sub')); inSub.position.set(x - 0.12, -2.42, 0.01); inSub.scale.set(0.22, 0.001, 1); g.add(inSub);
+      const val = makeLabel('', { size: 0.3, font: 'mono', weight: 500, color: C.muted }); val.position.set(x - 0.17, by - bh / 2 - 0.3, 0.01); g.add(val);
+      const nm = cap(g, SLOT_NAMES[s], x + 0.4, -2.2, C.muted, 0.26, 'center');
       const vs = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.05), flat('inhib', 0)); vs.position.set(x + 0.2, by + bh / 2 - 0.3, 0.02); g.add(vs);
-      addHit(g, 0.8, bh, x - 0.17, by, { unit: { type: 'phoneme', p, rank: 0 } });
-      addHit(g, 0.34, bh, x + 0.44, by, { unit: { type: 'phoneme', p, rank: 1 } });
-      phm.push({ main, rival, crit, inLex, inGpc, val, vs, top: [BLANK_PH, 0], by, bh });
+      addHit(g, 0.8, bh, x - 0.17, by, { unit: { type: 'phoneme', p: s, rank: 0 } });
+      addHit(g, 0.34, bh, x + 0.44, by, { unit: { type: 'phoneme', p: s, rank: 1 } });
+      phm.push({ main, rival, crit, inLex, inSub, val, nm, vs, top: [0, 0], by, bh });
     }
-    const cl = makeLabel('criterion', { size: 0.28, weight: 600, color: C.ok, align: 'left' }); cl.position.set(slotX(7) + 0.66, 0, 0.02); g.add(cl); phm.critLabel = cl;
+    phm.critLabel = cap(g, '', slotX(7) + 0.7, 0, C.ok, 0.28, 'left');
+    phm.settle = cap(g, '', -comps.phm.w / 2 + 0.36, comps.phm.h / 2 - 1.24, C.muted, 0.28, 'left', 500);
   }
 
-  // ---- 7. speech + semantic placeholder ------------------------------------------------------------
+  // ---- 8. speech + semantics placeholder -------------------------------------------------------------
   const speech = {};
   {
     const g = comps.speech.g;
     speech.text = makeLabel('', { size: 0.8, font: 'ipa', weight: 600 }); speech.text.position.set(0, -0.2, 0.01); g.add(speech.text);
     speech.sub = makeLabel('', { size: 0.3, weight: 500, color: C.muted }); speech.sub.position.set(0, -0.98, 0.01); g.add(speech.sub);
     const s = comps.sem.g;
-    const a = makeLabel('not implemented', { size: 0.27, weight: 600, color: C.muted }); a.position.set(0, -0.2, 0.01); s.add(a);
-    const b = makeLabel('in the 2001 model', { size: 0.27, weight: 600, color: C.muted }); b.position.set(0, -0.62, 0.01); s.add(b);
-    for (const tx of [comps.orth.x + 1.5, comps.phon.x - 3.6]) {
-      const pts = [new THREE.Vector3(tx < comps.sem.x ? comps.sem.x - 1.4 : comps.sem.x + 1.4, comps.sem.top, 0), new THREE.Vector3(tx, comps.orth.bottom, 0)];
-      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: col('faint'), dashSize: 0.22, gapSize: 0.2 })); ln.computeLineDistances(); scene.add(ln);
+    cap(s, 'not implemented', 0, -0.2, C.muted, 0.27, 'center'); cap(s, 'in CDP+ (dashed in Fig. 4)', 0, -0.62, C.muted, 0.25, 'center');
+    for (const [x1, y1, x2, y2] of [[comps.sem.left, comps.sem.y - 0.5, comps.orth.right, comps.orth.top - 0.25], [comps.sem.left, comps.sem.y + 0.3, comps.phon.right, comps.phon.bottom + 0.3]]) {
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, y1, 0), new THREE.Vector3(x2, y2, 0)]), new THREE.LineDashedMaterial({ color: col('faint'), dashSize: 0.22, gapSize: 0.2 })); ln.computeLineDistances(); scene.add(ln);
     }
   }
 
-  // ---- pathways between components (Fig. 7): arrowhead = excitation, round end = inhibition --------
-  const pipes = {};
+  // ---- pathways between components (Figure 4, Appendix B): arrowhead = excitation, round end = inhibition ----
+  const pipes = {}, chips = {};
+  const anchor = (id, side, off) => {
+    const c = comps[id];
+    if (side === 'top') return [new THREE.Vector3(c.x + off, c.top, 0.03), new THREE.Vector3(0, 1, 0)];
+    if (side === 'bottom') return [new THREE.Vector3(c.x + off, c.bottom, 0.03), new THREE.Vector3(0, -1, 0)];
+    if (side === 'left') return [new THREE.Vector3(c.left, c.y + off, 0.03), new THREE.Vector3(-1, 0, 0)];
+    return [new THREE.Vector3(c.right, c.y + off, 0.03), new THREE.Vector3(1, 0, 0)];
+  };
+  const fmtW = (v, inh) => (inh ? '−' : '+') + num(Math.abs(v), 3).replace(/0+$/, '').replace(/\.$/, '.0');
+  // id, from [component, side, offset], to [...], kind, colour, parameter (or text), group it belongs to, title, role
   const PATHS = [
-    // id, from comp/side/x, to comp/side/x, kind, colour, weight chip, lesion group
-    ['FLe', 'feat', 'bottom', -0.7, 'let', 'top', -0.7, 'exc', 'visual', '+.005', null, 'Features → letters (excitation)', 'Each feature unit excites every letter that has that feature (.005). One direction only: letters never feed back to features.'],
-    ['FLi', 'feat', 'bottom', 0.7, 'let', 'top', 0.7, 'inh', 'inhib', '−.15', null, 'Features → letters (inhibition)', 'Each feature unit inhibits every letter that lacks that feature (.15), which is why only the right letter survives.'],
-    ['LOe', 'let', 'bottom', -4.9, 'orth', 'top', 2.6, 'exc', 'lexical', '+.07', 'lex', 'Letters → orthographic lexicon (excitation)', 'A letter in position N excites every word that has that letter in position N (.07).'],
-    ['LOi', 'let', 'bottom', -4.1, 'orth', 'top', 3.4, 'inh', 'inhib', '−.435', 'lex', 'Letters → orthographic lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position (.435). One wrong letter outweighs six right ones.'],
-    ['OLe', 'orth', 'top', 4.2, 'let', 'bottom', -3.3, 'exc', 'lexical', '+.30', null, 'Orthographic lexicon → letters (feedback)', 'Active words feed excitation back to their own letters (.30). This is the interactive part of interactive activation.'],
-    ['LG', 'let', 'bottom', 4.6, 'gpc', 'top', -3.4, 'exc', 'gpc', '1 letter / 17 cycles', 'gpc', 'Letters → GPC route', 'The GPC route reads the most active letter in each position, but only one more position every 17 cycles, starting at cycle 10. Feed-forward only.'],
-    ['PPh', 'phon', 'bottom', 1.4, 'phm', 'top', -1.0, 'exc', 'lexical', '+.14', 'lex', 'Phonological lexicon → phonemes', 'An active pronunciation excites each of its phonemes in the right position (.14), all positions in parallel. No inhibition on this pathway in Table 1.'],
-    ['PhPe', 'phm', 'top', -2.2, 'phon', 'bottom', 0.3, 'exc', 'lexical', '+.04', null, 'Phonemes → phonological lexicon (excitation)', 'Active phonemes feed back to every pronunciation that contains them in that position (.04).'],
-    ['PhPi', 'phm', 'top', -3.2, 'phon', 'bottom', -0.6, 'inh', 'inhib', '−.16', null, 'Phonemes → phonological lexicon (inhibition)', 'Active phonemes inhibit every pronunciation that does not contain them in that position (.16). This is how GPC output can push the lexicon around.'],
-    ['GPh', 'gpc', 'bottom', -5.2, 'phm', 'top', 4.4, 'exc', 'gpc', '+.055', 'gpc', 'GPC route → phonemes', 'Each assembled phoneme is excited by .055 × the mean activation of the letters it came from, on every cycle. It adds to whatever the lexical route is sending.'],
+    ['FLe', ['feat', 'top', -0.7], ['let', 'bottom', -0.7], 'exc', 'visual', 'featureLetterExc', 'vis', 'Features → letters (excitation)', 'Each feature excites every letter that has it. Features only send activation forward.'],
+    ['FLi', ['feat', 'top', 0.7], ['let', 'bottom', 0.7], 'inh', 'inhib', 'featureLetterInh', 'vis', 'Features → letters (inhibition)', 'Each feature inhibits every letter that lacks it, so only the letter that fits all 14 features rises.'],
+    ['LOe', ['let', 'left', 0.9], ['orth', 'right', 2.3], 'exc', 'lexical', 'letterOrthExc', 'lex', 'Letters → orthographic lexicon (excitation)', 'A letter excites every word that has it in that position. Null letters count: every word is eight letters long.'],
+    ['LOi', ['let', 'left', 0.1], ['orth', 'right', 1.5], 'inh', 'inhib', 'letterOrthInh', 'lex', 'Letters → orthographic lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position. One wrong letter outweighs seven right ones, so spelling neighbours stay silent unless phonology feeds them.'],
+    ['OLe', ['orth', 'right', 0.7], ['let', 'left', -0.7], 'exc', 'lexical', 'orthLetterExc', 'fbO', 'Orthographic lexicon → letters (feedback)', 'Active words feed excitation back to their own letters. This is one of the feedback connections the feedforward version removes.'],
+    ['LG', ['let', 'right', -0.4], ['gbuf', 'left', 1.6], 'exc', 'sub', '@parse', 'sub', 'Letters → graphemic parser', 'Once the first letter passes .21, an attention window moves left to right over the letter nodes, one position per step. The most active letter in each position is selected and grouped into graphemes.'],
+    ['GT', ['gbuf', 'top', 0], ['tla', 'bottom', 0], 'exc', 'sub', '@full', 'sub', 'Graphemic buffer → TLA network', 'The buffer is the input layer of the network. A grapheme placed in a slot is fully active (1.0) and stays active, whatever the activation of its letters.'],
+    ['PPe', ['phon', 'right', 1.6], ['phm', 'bottom', -3.6], 'exc', 'lexical', 'phonPhonemeExc', 'lex', 'Phonological lexicon → output buffer (excitation)', 'An active pronunciation excites each of its phonemes in its onset, vowel and coda slots, all at once.'],
+    ['PPi', ['phon', 'right', 0.8], ['phm', 'bottom', -2.6], 'inh', 'inhib', 'phonPhonemeInh', 'lex', 'Phonological lexicon → output buffer (inhibition)', 'An active pronunciation weakly inhibits every phoneme it does not contain.'],
+    ['PhPe', ['phm', 'bottom', -1.6], ['phon', 'right', 0], 'exc', 'lexical', 'phonemePhonExc', 'fbP', 'Output buffer → phonological lexicon (feedback, excitation)', 'Phonemes in the buffer, whichever route put them there, excite every pronunciation that contains them in that slot. This is how a pseudohomophone finds its base word.'],
+    ['PhPi', ['phm', 'bottom', -0.6], ['phon', 'right', -0.8], 'inh', 'inhib', 'phonemePhonInh', 'fbP', 'Output buffer → phonological lexicon (feedback, inhibition)', 'Phonemes in the buffer inhibit every pronunciation that does not contain them in that slot.'],
+    ['TP', ['tla', 'left', 2.4], ['phm', 'bottom', 3.4], 'exc', 'sub', 'tlaExc', 'sub', 'TLA network → output buffer', 'Every output node of the network sends its activation × this weight to the same phoneme in the buffer, on every cycle. It adds to whatever the lexical route is sending.'],
   ];
-  const chips = {};
-  for (const [id, fc, fs, fx, tc, ts, tx, kind, color, weight, lesion, title, role] of PATHS) {
-    const A = comps[fc], B = comps[tc];
-    const a = new THREE.Vector3(A.x + fx, fs === 'top' ? A.top : A.bottom, 0.03), b = new THREE.Vector3(B.x + tx, ts === 'top' ? B.top : B.bottom, 0.03);
-    const dy = b.y - a.y, k = Math.abs(dy) * 0.5;
+  for (const [id, from, to, kind, color, param, group, title, role] of PATHS) {
+    const [a, da] = anchor(...from), [b, db] = anchor(...to);
+    const k = Math.max(0.9, 0.45 * Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
     const p = new Pipe(scene, { kind, color, radius: 0.055 });
-    p.setEnds(a, b, new THREE.Vector3(0, Math.sign(dy) * k, 0.35), new THREE.Vector3(0, -Math.sign(dy) * k, 0.35));
-    p.lesion = lesion; p.info = { title, role }; pipes[id] = p;
-    const chip = makeLabel(weight, { size: 0.32, font: 'mono', weight: 600, color: C[color], align: 'left' });
-    p.point(0.5, V); chip.position.set(V.x + 0.2, V.y + (Math.abs(b.x - a.x) > 2 ? 0.28 : 0), 0.45); scene.add(chip); chips[id] = chip;
-    addHit(scene, Math.abs(b.x - a.x) + 0.6, Math.abs(dy) + 0.2, (a.x + b.x) / 2, (a.y + b.y) / 2, { pipe: id }, 0.2);
+    p.setEnds(a, b, da.clone().multiplyScalar(k).setZ(0.35), db.clone().multiplyScalar(k).setZ(0.35));
+    p.group = group; p.param = param; p.inh = kind === 'inh'; p.info = { title, role }; pipes[id] = p;
+    const chip = makeLabel('', { size: param[0] === '@' ? 0.28 : 0.32, font: 'mono', weight: 600, color: C[color], align: 'left' });
+    p.point(0.5, V); const horiz = Math.abs(b.y - a.y) < 0.2;
+    chip.position.set(horiz ? Math.min(a.x, b.x) + 0.16 : V.x + 0.2, horiz ? V.y + 0.36 : V.y, 0.45); scene.add(chip); chips[id] = chip;
+    addHit(scene, Math.abs(b.x - a.x) + 0.6, Math.abs(b.y - a.y) + 0.5, (a.x + b.x) / 2, (a.y + b.y) / 2, { pipe: id }, 0.2);
   }
-  { // phonemes → speech
+  { // output buffer → speech
     const p = new Pipe(scene, { kind: 'exc', color: 'ok', radius: 0.055 });
-    const a = new THREE.Vector3(comps.phm.x + comps.phm.w / 2, comps.phm.y, 0.03), b = new THREE.Vector3(comps.speech.x - comps.speech.w / 2, comps.speech.y, 0.03);
-    p.setEnds(a, b, new THREE.Vector3(0.5, 0, 0.1), new THREE.Vector3(-0.5, 0, 0.1)); p.info = { title: 'Phonemes → speech', role: 'When the naming criterion is met, the most active phoneme in each set is read out, left to right.' }; pipes.PhS = p;
+    const [a] = anchor('phm', 'right', 0.6), [b] = anchor('speech', 'left', 0);
+    p.setEnds(a, b, new THREE.Vector3(0.7, 0, 0.1), new THREE.Vector3(-0.7, 0, 0.1)); p.info = { title: 'Output buffer → speech', role: 'When the buffer has settled, the most active phoneme of each slot is read out, onset to coda.' }; pipes.PhS = p;
   }
-  // one-to-one links between a spelling and its pronunciation (orthographic ↔ phonological), both ways
+  // one-to-one links between a spelling and its pronunciation, both ways, drawn on the outer side of the two lexicons
   const links = [];
-  for (let i = 0; i < NROW + 2; i++) links.push({ down: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }), up: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }) });
-  const gapX = (comps.orth.x + comps.orth.w / 2 + comps.phon.x - comps.phon.w / 2) / 2;
-  const linkChip = makeLabel('+.20 each way', { size: 0.32, font: 'mono', weight: 600, color: C.lexical });
-  linkChip.position.set(gapX, comps.orth.top + 0.32, 0.45); scene.add(linkChip);
-  addHit(scene, 2.6, comps.orth.h, gapX, comps.orth.y, { pipe: 'OP' }, 0.2);
-  pipes.OP = { info: { title: 'Orthographic ↔ phonological lexicon', role: 'Each spelling is linked one-to-one with its pronunciation, with excitation in both directions (.20 each way) and no inhibition. Homophones share a phonological unit; homographs have two.' } };
+  for (let i = 0; i < NROW + 2; i++) links.push({ up: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }), down: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }) });
+  const linkChipU = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipU.position.set(comps.orth.left + 0.4, (comps.orth.top + comps.phon.bottom) / 2, 0.45); scene.add(linkChipU);
+  const linkChipD = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipD.position.set(comps.orth.left + 4.6, (comps.orth.top + comps.phon.bottom) / 2, 0.45); scene.add(linkChipD);
+  addHit(scene, 2.6, comps.phon.top - comps.orth.bottom, comps.orth.left - 1.2, (comps.phon.top + comps.orth.bottom) / 2, { pipe: 'OP' }, 0.2);
+  pipes.OP = { info: { title: 'Orthographic ↔ phonological lexicon', role: 'Each spelling is linked to its pronunciation by excitation in both directions, with no inhibition between the two levels. Homophones share one pronunciation unit. The downward link is feedback, and the feedforward version removes it.' } };
 
   scene.traverse(o => { if ((o.isMesh || o.isLine) && o.renderOrder === 0) o.renderOrder = 3; });
 
   // ---- per-run static setup ---------------------------------------------------------------------------
-  let run = null, word = '';
-  function setRun(r, w) {
-    run = r; word = w;
+  let run = null, word = '', P = null;
+  const cut = { lex: false, sub: false, fbO: false, fbP: false, vis: false };
+  function setRun(r, w, opts) {
+    run = r; word = w; P = opts.params;
+    cut.lex = !opts.lexicalRoute; cut.sub = !opts.sublexicalRoute; cut.fbO = !opts.lexicalRoute || !P.orthLetterExc; cut.fbP = !opts.lexicalRoute;
+    for (const id in chips) {
+      const p = pipes[id];
+      chips[id].setText(p.param === '@parse' ? (opts.parallel ? 'all letters at once' : `1 letter / ${P.parseInterval} cyc.`) : p.param === '@full' ? 'fully active · 1.0' : fmtW(P[p.param], p.inh));
+      p.zero = p.param[0] !== '@' && !P[p.param];
+    }
+    linkChipU.setText('spelling → sound ' + fmtW(P.orthPhonExc, false)); linkChipD.setText('sound → spelling ' + fmtW(P.phonOrthExc, false));
     for (let p = 0; p < NPOS; p++) feat.print[p].setText(p < w.length ? w[p] : '');
     for (const [lex, list] of [[orthLex, r.cands.orth], [phonLex, r.cands.phon]]) {
       lex.cands = list;
       lex.sub.setText(lex.kind === 'orth' ? `${model.W.toLocaleString()} spellings · top ${list.length} shown` : `${model.U.toLocaleString()} pronunciations · top ${list.length} shown`);
+      lex.mLabel.setText(`competition: every unit inhibits every other (−${num(lex.kind === 'orth' ? P.orthOrthInh : P.phonPhonInh)})`);
       lex.rows.forEach((row, j) => {
         const u = list[j]; row.unit = u === undefined ? -1 : u; row.g.visible = u !== undefined; if (u === undefined) return;
         row.y = lex.rowY(j);
-        const len = lex.kind === 'orth' ? Math.max(model.orthWords[u].length, w.length) : model.phonForms[u].length;
         row.cells.forEach((cell, k) => {
-          cell.group.visible = k < len;
-          if (k < len) cell.label.setText(lex.kind === 'orth' ? (k < model.orthWords[u].length ? model.orthWords[u][k] : '·') : ipa(model.phonForms[u][k]));
+          if (lex.kind === 'orth') { const len = Math.max(model.orthWords[u].length, w.length); cell.group.visible = k < len; if (k < len) cell.label.setText(k < model.orthWords[u].length ? model.orthWords[u][k] : '·'); }
+          else { const f = model.phonSlot[u * NSLOT + k]; cell.group.visible = true; cell.label.setText(f === NONE ? '·' : ipa(model.phonemes[f])); }
         });
       });
     }
-    lastGpcKey = null;
+    gb.key = null; tla.key = null;
   }
 
   // ---- per-frame update ------------------------------------------------------------------------------
-  let lastGpcKey = null, selected = null, hovered = null, lodOn = null, lastBody = false;
+  let selected = null, hovered = null, lodOn = null;
   const mixCol = (a, b, t) => TMP.copy(a).lerp(b, Math.min(1, Math.max(0, t)));
-  const cVisual = col('visual'), cLex = col('lexical'), cGpc = col('gpc'), cInh = col('inhib'), cOk = col('ok'), cExt = col('ext'), cLine = col('line'), cMuted = col('muted'), cFaint = col('faint'), cText = col('text'), cBg = col('bg');
+  const cVisual = col('visual'), cLex = col('lexical'), cSub = col('sub'), cInh = col('inhib'), cOk = col('ok'), cLine = col('line'), cMuted = col('muted'), cFaint = col('faint'), cText = col('text'), cBg = col('bg'), cPanel = col('panel');
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3(), ZAX = new THREE.Vector3(0, 0, 1);
 
   function update(view, dt) {
     if (!run) return;
     const { t, cyc, frac, buf, cur, opts, sim, time, cps } = view;
-    const P = TABLE1, crit = opts.params.criterion, clamped = t >= 1;
+    const crit = P.criterion, clamped = t >= 1, ps = cur.ps, subOn = opts.sublexicalRoute;
     const beadMix = 1 - smooth(3.5, 7, cps), flowMix = smooth(2.5, 6, cps);
+    const named = sim.result.named && t >= sim.result.cycle;
 
-    // 1. features: cyan = feature-present unit on, violet = feature-absent unit on (complement coding)
+    // 1. features: cyan = feature on, violet = feature off
     const fkey = word + clamped;
     if (fkey !== feat.key) {
       feat.key = fkey;
@@ -362,86 +298,109 @@ export function createStage(host) {
       }
       feat.mesh.instanceColor.needsUpdate = true;
     }
-    // 2. letters: the winner in each position, plus its two strongest rivals
+    // 2. letters, the .21 threshold and the attention window
     let letMean = 0;
+    const nShow = Math.max(1, word.length);
     for (let p = 0; p < NPOS; p++) {
-      const L = letters[p], top = topK(buf.letters, p * NLET, NLET, 3); L.top = top;
-      const a0 = buf.letters[p * NLET + top[0]];
-      if (p < Math.max(1, word.length)) letMean += a0 / Math.max(1, word.length);
-      L.main.label.setText(a0 > 0.003 ? letterSym(top[0]) : ''); L.main.set(a0, cVisual);
-      L.main.label.setColor(top[0] === 26 ? cMuted : cText);
+      const L = letters[p], [b, a0] = argmax(buf.letters, p * NLET, NLET); L.top = b;
+      if (p < nShow) letMean += a0 / nShow;
+      L.main.label.setText(a0 > 0.003 ? letterSym(b) : ''); L.main.set(a0, cVisual);
+      L.main.label.setColor(b === 26 ? cMuted : cText);
       L.main.box.setStroke(mixCol(cLine, cVisual, a0 * 1.5));
-      L.rivals.forEach((r, i) => {
-        const a = buf.letters[p * NLET + top[i + 1]], show = a > 0.012;
-        r.group.visible = show; if (show) { r.label.setText(letterSym(top[i + 1])); r.set(Math.min(1, a * 3), cInh); }
-      });
+      L.tick.visible = subOn && p <= word.length && p < NPOS; L.tick.material.opacity = a0 > P.letterThreshold ? 1 : 0.45;
     }
-    // 3 & 4. lexicons
+    win.thr.setOpacity(subOn ? 1 : 0); win.thr.setText(num(P.letterThreshold));
+    const wOn = subOn && ps.started && ps.window && !named;
+    win.on = damp(win.on, wOn ? 1 : 0, dt, 0.12);
+    if (ps.started && ps.window) {
+      const [lo, hi] = ps.parallel ? [0, Math.max(0, ps.letters.length - 1)] : ps.window;
+      const tx = (slotX(lo) + slotX(hi)) / 2, tw = slotX(hi) - slotX(lo) + 1.22;
+      win.x = win.on < 0.05 ? tx : damp(win.x, tx, dt, 0.09); win.w = win.on < 0.05 ? tw : damp(win.w, tw, dt, 0.09);
+    }
+    const fh = 1.46, th = 0.05;
+    win.g.position.x = win.x; win.g.visible = win.on > 0.02;
+    win.sides[0].position.set(0, fh / 2, 0); win.sides[0].scale.set(win.w, th, 1); win.sides[1].position.set(0, -fh / 2, 0); win.sides[1].scale.set(win.w, th, 1);
+    win.sides[2].position.set(-win.w / 2, 0, 0); win.sides[2].scale.set(th, fh, 1); win.sides[3].position.set(win.w / 2, 0, 0); win.sides[3].scale.set(th, fh, 1);
+    for (const sd of win.sides) sd.material.opacity = win.on;
+    const waiting = wOn && !ps.done && ps.nextAt != null;
+    const prog = waiting ? Math.min(1, Math.max(0, (t - ps.stepAt) / Math.max(1, ps.nextAt - ps.stepAt))) : 0;
+    win.cd.visible = win.cdBg.visible = waiting;
+    win.cdBg.position.set(win.x - win.w / 2, LY - fh / 2 - 0.14, 0.02); win.cdBg.scale.set(win.w, 0.07, 1);
+    win.cd.position.set(win.x - win.w / 2, LY - fh / 2 - 0.14, 0.024); win.cd.scale.set(Math.max(0.001, prog * win.w), 0.07, 1);
+    win.label.setText(!subOn || !ps.started || named ? '' : ps.parallel ? 'no serial window: every letter taken at once' : ps.done ? 'attention window · end of the string' : 'attention window · 3 letters wide');
+    win.label.position.x = win.x - win.w / 2; win.label.position.y = LY - fh / 2 - 0.42;
+
+    // 3 & 4. lexicons and the one-to-one links between them
     const actOrth = updateLexicon(orthLex, buf.orth, buf, dt, view), actPhon = updateLexicon(phonLex, buf.phon, buf, dt, view);
-    // one-to-one links
     let li = 0;
-    orthLex.rows.forEach((ro, i) => {
+    orthLex.rows.forEach(ro => {
       if (ro.unit < 0) return;
       for (const u of model.o2p[ro.unit]) {
         const j = phonLex.cands.indexOf(u); if (j < 0 || li >= links.length) continue;
-        const rp = phonLex.rows[j], lk = links[li];
-        const ax = comps.orth.x + comps.orth.w / 2, ay = comps.orth.y + ro.y, bx = comps.phon.x - comps.phon.w / 2, by = comps.phon.y + rp.y;
-        lk.down.setEnds(V.set(ax, ay + 0.13, 0.03).clone(), new THREE.Vector3(bx, by + 0.13, 0.03), new THREE.Vector3(1.1, 0, 0.25), new THREE.Vector3(-1.1, 0, 0.25));
-        lk.up.setEnds(new THREE.Vector3(bx, by - 0.13, 0.03), new THREE.Vector3(ax, ay - 0.13, 0.03), new THREE.Vector3(-1.1, 0, 0.25), new THREE.Vector3(1.1, 0, 0.25));
-        lk.down.setVisible(true); lk.up.setVisible(true);
-        lk.down.update(vis(buf.orth[ro.unit]), frac, beadMix, flowMix, time); lk.up.update(vis(buf.phon[u]), frac, beadMix, flowMix, time);
+        const rp = phonLex.rows[j], lk = links[li], x = comps.orth.left, ay = comps.orth.y + ro.y, by = comps.phon.y + rp.y, bulge = 0.9 + 0.18 * li;
+        lk.up.setEnds(new THREE.Vector3(x, ay + 0.12, 0.03), new THREE.Vector3(x, by - 0.12, 0.03), new THREE.Vector3(-bulge, 0, 0.25), new THREE.Vector3(-bulge, 0, 0.25));
+        lk.down.setEnds(new THREE.Vector3(x, by + 0.12, 0.03), new THREE.Vector3(x, ay - 0.12, 0.03), new THREE.Vector3(-bulge - 0.5, 0, 0.25), new THREE.Vector3(-bulge - 0.5, 0, 0.25));
+        lk.up.setVisible(true); lk.down.setVisible(true);
+        lk.up.update(cut.lex ? 0 : vis(buf.orth[ro.unit]), frac, beadMix, flowMix, time, { cut: cut.lex });
+        lk.down.update(cut.lex || !P.phonOrthExc ? 0 : vis(buf.phon[u]), frac, beadMix, flowMix, time, { cut: cut.lex || !P.phonOrthExc });
         li++;
       }
     });
-    for (; li < links.length; li++) { links[li].down.setVisible(false); links[li].up.setVisible(false); }
+    for (; li < links.length; li++) { links[li].up.setVisible(false); links[li].down.setVisible(false); }
+    linkChipD.setOpacity(P.phonOrthExc && !cut.lex ? 1 : 0.35); linkChipU.setOpacity(cut.lex ? 0.35 : 1);
 
-    // 5. GPC stage
-    updateGPC(view, dt);
+    // 5 & 6. the sublexical route
+    updateBuffer(view, dt, named); updateTLA(view, dt, named);
 
-    // 6. phonemes
+    // 7. output buffer
     let phmMean = 0, nSets = 0;
-    const named = sim.result.named && t >= sim.result.cycle;
-    for (let p = 0; p < NPOS; p++) {
-      const B = phm[p], top = topK(buf.phonemes, p * NPH, NPH, 2); B.top = top;
-      const a0 = buf.phonemes[p * NPH + top[0]], a1 = buf.phonemes[p * NPH + top[1]];
-      const lx = buf.lexIn[p * NPH + top[0]], gx = buf.gpcIn[p * NPH + top[0]], s = lx + gx;
-      const src = s > 1e-5 ? TMP.copy(cLex).lerp(cGpc, gx / s) : TMP.copy(cMuted);
-      B.main.set(a0, src); B.main.label.setText(a0 > 0.004 ? phonSym(top[0]) : ''); B.main.label.setColor(top[0] === BLANK_PH ? cMuted : cText);
+    for (let s = 0; s < NSLOT; s++) {
+      const B = phm[s], top = topK(buf.phonemes, s * NPH, NPH, 2); B.top = top;
+      const a0 = buf.phonemes[s * NPH + top[0]], a1 = buf.phonemes[s * NPH + top[1]];
+      const lx = Math.max(0, buf.lexIn[s * NPH + top[0]]), gx = buf.tlaIn[s * NPH + top[0]], sum = lx + gx;
+      const src = sum > 1e-5 ? TMP.copy(cLex).lerp(cSub, gx / sum) : TMP.copy(cMuted);
+      B.main.set(a0, src); B.main.label.setText(a0 > 0.004 ? phonSym(top[0]) : ''); B.main.label.setColor(cText);
       B.main.box.setStroke(a0 > crit ? cOk : mixCol(cLine, cText, a0));
       const showR = a1 > 0.03;
       B.rival.group.visible = showR;
-      if (showR) { const l1 = buf.lexIn[p * NPH + top[1]], g1 = buf.gpcIn[p * NPH + top[1]], s1 = l1 + g1; B.rival.set(a1, s1 > 1e-5 ? TMP.copy(cLex).lerp(cGpc, g1 / s1) : TMP.copy(cInh)); B.rival.label.setText(phonSym(top[1])); B.rival.label.position.y = -B.bh / 2 + 0.22 + a1 * (B.bh - 0.1); }
+      if (showR) { const l1 = Math.max(0, buf.lexIn[s * NPH + top[1]]), g1 = buf.tlaIn[s * NPH + top[1]], s1 = l1 + g1; B.rival.set(a1, s1 > 1e-5 ? TMP.copy(cLex).lerp(cSub, g1 / s1) : TMP.copy(cInh)); B.rival.label.setText(phonSym(top[1])); B.rival.label.position.y = -B.bh / 2 + 0.22 + a1 * (B.bh - 0.1); }
       B.vs.material.opacity = showR ? Math.min(1, a1 * 3) : 0;
-      B.crit.position.y = B.by - B.bh / 2 + 0.05 + crit * (B.bh - 0.1);
+      B.crit.position.y = B.by - B.bh / 2 + 0.055 + crit * (B.bh - 0.11);
       B.crit.material.opacity = a0 > crit ? 1 : 0.55;
-      B.inLex.scale.y = Math.max(0.001, Math.min(0.42, lx * 4)); B.inGpc.scale.y = Math.max(0.001, Math.min(0.42, gx * 9));
-      B.val.setText(a0 > 0.004 ? a0.toFixed(2).replace(/^0/, '') : ''); B.val.setColor(a0 > crit ? cOk : cMuted);
+      B.inLex.scale.y = Math.max(0.001, Math.min(0.6, lx * 4.5)); B.inSub.scale.y = Math.max(0.001, Math.min(0.6, gx * 6.5));
+      B.val.setText(a0 > 0.004 ? num(a0) : ''); B.val.setColor(a0 > crit ? cOk : cMuted);
+      B.nm.setColor(a0 > 0.004 ? cText : cMuted);
       if (a0 > 0.004) { phmMean += a0; nSets++; }
     }
-    phm.critLabel.position.y = phm[0].crit.position.y;
-    phm.critLabel.setText(String(crit).replace(/^0/, ''));
-    // 7. speech
+    phm.critLabel.position.y = phm[0].crit.position.y; phm.critLabel.setText(num(crit));
+    const nm = cur.naming;
+    if (!nm || cyc === 0) { phm.settle.setText('settling rule: waiting for a phoneme to pass the criterion'); phm.settle.setColor(cMuted); }
+    else if (named) { phm.settle.setText(`settled at cycle ${sim.result.cycle}: nothing below the line is still moving`); phm.settle.setColor(cOk); }
+    else if (!nm.any) { phm.settle.setText(`settling rule: no phoneme above ${num(crit)} yet`); phm.settle.setColor(cMuted); }
+    else { phm.settle.setText(`not settled: ${SLOT_NAMES[Math.max(0, nm.moving)]} still changing by ${num(nm.settle, 4)} per cycle (stops below ${num(P.settle, 4)})`); phm.settle.setColor(cText); }
+    // 8. speech
     if (named) { speech.text.setText('/' + ipaStr(sim.result.pronunciation) + '/'); speech.text.setColor(cOk); speech.sub.setText(`named at cycle ${sim.result.cycle}`); }
     else {
-      const nm = view.naming; let s = ''; for (const mx of nm.maxes) { if (mx.idx === BLANK_PH || mx.act < 0.05) break; s += phonSym(mx.idx); }
+      let s = ''; if (nm) for (let k = 0; k < NSLOT; k++) if (nm.top[k].act > 0.05 && nm.top[k].idx >= 0) s += phonSym(nm.top[k].idx);
       speech.text.setText(s ? '/' + s + '…/' : '…'); speech.text.setColor(cMuted);
-      speech.sub.setText(cyc === 0 ? 'waiting for input' : !sim.result.named && cyc >= view.N ? 'no response' : s ? 'leading so far · not yet named' : 'not yet named');
+      speech.sub.setText(cyc === 0 ? 'waiting for input' : !sim.result.named && cyc >= view.N ? `no response in ${view.N} cycles` : s ? 'leading so far · not yet named' : 'not yet named');
     }
 
     // pathways: one pulse per cycle while slow, a stream when fast
     const c = Math.min(cyc, view.N), sig = run.sig;
     for (const id in sig) {
       const p = pipes[id]; if (!p || !p.update) continue;
-      const cut = (p.lesion === 'lex' && !opts.lexicalRoute) || (p.lesion === 'gpc' && !opts.gpcRoute);
-      p.update(sig[id][c], frac, beadMix, flowMix, time, { cut });
-      if (chips[id]) chips[id].setOpacity(cut ? 0.35 : 0.55 + 0.45 * Math.min(1, sig[id][c] * 2));
+      const isCut = cut[p.group] || p.zero;
+      p.update(isCut ? 0 : sig[id][c], frac, beadMix, flowMix, time, { cut: isCut });
+      if (chips[id]) chips[id].setOpacity(isCut ? 0.35 : 0.55 + 0.45 * Math.min(1, sig[id][c] * 2));
     }
     pipes.PhS.update(named ? 1 : 0, (time * 0.7) % 1, 1, 0, time);
 
     // component frames: glow with activity, blink when a pulse lands
-    const acts = { feat: clamped ? 0.8 : 0, let: letMean, orth: actOrth, phon: actPhon, gpc: cur.gpc && opts.gpcRoute ? 0.45 + 0.55 * Math.min(1, cur.gpc.letters.length / Math.max(1, word.length)) : 0, phm: nSets ? phmMean / nSets : 0, speech: named ? 1 : 0, sem: 0 };
+    const tlaAct = ps.started && subOn ? 0.45 + 0.55 * Math.min(1, ps.letters.length / Math.max(1, word.length)) : 0;
+    const acts = { feat: clamped ? 0.8 : 0, let: letMean, orth: actOrth, phon: actPhon, gbuf: tlaAct, tla: tlaAct, phm: nSets ? phmMean / nSets : 0, speech: named ? 1 : 0, sem: 0 };
     const land = Math.exp(-frac / 0.28) * beadMix, prev = Math.max(0, c - 1);
-    const arriving = { let: Math.max(sig.FLe[prev], sig.OLe[prev]), orth: sig.LOe[prev], phon: Math.max(run.sigOP[prev], sig.PhPe[prev]), gpc: sig.LG[prev], phm: Math.max(sig.PPh[prev], sig.GPh[prev]), feat: c === 1 ? 1 : 0 };
+    const arriving = { let: Math.max(sig.FLe[prev], sig.OLe[prev]), orth: sig.LOe[prev], phon: Math.max(run.sigOP[prev], sig.PhPe[prev]), gbuf: sig.LG[prev], tla: sig.GT[prev], phm: Math.max(sig.PPe[prev], sig.TP[prev]), feat: c === 1 ? 1 : 0 };
     for (const id in comps) {
       const cm = comps[id]; if (cm.ghost) continue;
       cm.act = damp(cm.act, acts[id] || 0, dt, 0.15);
@@ -450,179 +409,168 @@ export function createStage(host) {
       TMP.copy(cLine).lerp(cm.colorC, Math.min(1, cm.act * 1.1 + 0.08 * (cm.act > 0.001 ? 1 : 0))).lerp(WHITE, Math.min(0.85, pulse + (selected === id ? 0.45 : 0) + cm.hov * 0.35));
       cm.box.setStroke(TMP);
       const on = run.onsets[id];
-      if (on) cm.badge.setText(cyc >= on.active && on.active > 0 ? `input from cycle ${on.input} · active from ${on.active}` : cyc >= on.input && on.input > 0 ? `input from cycle ${on.input} · not yet active` : on.note && cyc < on.input ? on.note : '');
+      if (on) { const pre = id === 'phm' ? 'input @' : 'input from cycle ', act = id === 'phm' ? ' · active @' : ' · active from '; cm.badge.setText(on.off ? 'switched off' : cyc >= on.active && on.active > 0 ? `${pre}${on.input}${act}${on.active}` : cyc >= on.input && on.input > 0 ? `${pre}${on.input} · not yet active` : ''); }
     }
-    comps.feat.badge.setText(clamped ? 'clamped on cycle 1' : '');
-    comps.gpc.badge.setText(!opts.gpcRoute ? 'route switched off' : cyc >= P.gpcOnset ? `nonlexical route · running since cycle ${P.gpcOnset}` : `nonlexical route · waits until cycle ${P.gpcOnset}`);
+    comps.feat.badge.setText(clamped ? 'switched on at cycle 1' : '');
+    // the parser's clock
+    const gbB = comps.gbuf.badge, T0 = run.T0;
+    if (!subOn) { gbB.setText('route switched off'); gbB.setColor(cMuted); }
+    else if (!ps.started) { gbB.setText(T0 ? `waiting for letter 1 to pass ${num(P.letterThreshold)}` : 'waiting for the first letter'); gbB.setColor(cSub); }
+    else if (named && !ps.done) { gbB.setText(`stopped at cycle ${sim.result.cycle} · ${ps.letters.length} of ${word.length} letters parsed`); gbB.setColor(cOk); }
+    else if (ps.done) { gbB.setText(ps.parallel ? `all ${ps.letters.length} letters parsed at cycle ${ps.T0}` : `whole string parsed · started at cycle ${ps.T0}`); gbB.setColor(cSub); }
+    else { gbB.setText(`letter ${ps.letters.length} of ${word.length} · next in ${Math.max(1, ps.nextAt - cyc)} cycles`); gbB.setColor(cSub); }
+    comps.tla.badge.setText(!subOn ? 'route switched off' : ps.started ? `output since cycle ${ps.T0} · weight ${fmtW(P.tlaExc, false)} into the buffer` : 'two layers, no hidden units');
 
-    // pixels per world unit at the diagram plane decides whether the small captions are readable
-    const ppu = size.h / (2 * camera.position.distanceTo(controls.target) * Math.tan((camera.fov * Math.PI / 180) / 2));
+    const ppu = vp.pixelsPerUnit();
     const want = lodOn === null ? ppu > 38 : lodOn ? ppu > 34 : ppu > 38;
     if (want !== lodOn) { lodOn = want; for (const l of detail) l.visible = want; }
-    if (fly.on) {
-      const k = 1 - Math.exp(-dt / 0.26);
-      camera.position.lerp(fly.P, k); controls.target.lerp(fly.T, k);
-      if (camera.position.distanceTo(fly.P) < 0.02) fly.on = false;
-    }
-    controls.update();
+    vp.tick(dt);
   }
 
   function updateLexicon(lex, act, buf, dt, view) {
     const { rows, cands, kind } = lex; if (!cands.length) return 0;
     const order = cands.map((u, j) => j).sort((a, b) => (act[cands[b]] - act[cands[a]]) || a - b);
-    let best = 0, total = 0;
+    let best = 0;
     const tops = [];
     for (let k = 0; k < NPOS; k++) tops.push(kind === 'orth' ? argmax(buf.letters, k * NLET, NLET) : argmax(buf.phonemes, k * NPH, NPH));
     order.forEach((j, rank) => {
-      const row = rows[j], u = cands[j], a = act[u]; best = Math.max(best, a); total += a;
+      const row = rows[j], u = cands[j], a = act[u]; best = Math.max(best, a);
       row.y = damp(row.y, lex.rowY(rank), dt, 0.18); row.g.position.y = row.y;
       row.cells.forEach((cell, k) => {
         if (!cell.group.visible) return;
-        const mine = kind === 'orth' ? model.orthLet[u * NPOS + k] : model.phonPh[u * NPOS + k];
-        const [tl, tv] = tops[k], match = tl === mine;
+        const mine = kind === 'orth' ? model.orthLet[u * NPOS + k] : model.phonSlot[u * NSLOT + k];
+        const [tl, tv] = tops[k], match = tl === mine && tv > 0;
         cell.set(Math.min(1, tv * 1.15), match ? cLex : cInh);
         cell.box.setStroke(tv > 0.02 ? mixCol(cLine, match ? cLex : cInh, 0.35 + tv) : cLine);
-        cell.label.setColor(tv > 0.5 && match ? cBg : cText);
+        cell.label.setColor(tv > 0.5 && match ? cBg : mine === NONE && kind === 'phon' ? cMuted : cText);
       });
       row.bar.scale.x = Math.max(0.001, a * 2.2); row.bar.material.color.copy(rank === 0 && a > 0.01 ? cLex : mixCol(cMuted, cLex, 0.55));
-      row.val.setText(a > 0.0005 ? a.toFixed(2).replace(/^0/, '') : '0'); row.val.setColor(rank === 0 && a > 0.01 ? cText : cMuted);
+      row.val.setText(a > 0.0005 ? num(a) : '0'); row.val.setColor(rank === 0 && a > 0.01 ? cText : cMuted);
       row.mark.material.opacity = view.selUnit && view.selUnit.type === kind && view.selUnit.id === u ? 1 : 0;
     });
-    const sum = view.sums[kind];
-    lex.mBar.scale.x = Math.max(0.001, Math.min(1, sum * (kind === 'orth' ? TABLE1.orthOrthInh : TABLE1.phonPhonInh) * 12) * 1.9);
+    lex.mBar.scale.x = Math.max(0.001, Math.min(1, view.sums[kind] * (kind === 'orth' ? P.orthOrthInh : P.phonPhonInh) * 6) * 1.9);
     return best;
   }
 
-  function updateGPC(view, dt) {
-    const { t, cyc, buf, cur, opts, time, sim } = view, P = TABLE1, g = cur.gpc, on = opts.gpcRoute;
-    const namedNow = sim.result.named && t >= sim.result.cycle, cutShort = namedNow && on && !(g && g.terminator);
-    const avail = g ? g.letters.length + (g.terminator ? 1 : 0) : 0;
-    // tray
-    for (let p = 0; p < NPOS; p++) {
-      const tile = gpc.tray[p], has = p < avail, isEnd = p === word.length;
-      const ch = p < word.length ? word[p] : isEnd ? 'end' : '';
-      tile.label.setText(ch); tile.label.setScale(ch === 'end' ? 0.5 : 1);
-      const [, tv] = argmax(buf.letters, p * NLET, NLET);
-      tile.set(has ? tv : 0, cVisual);
-      tile.label.setOpacity(!ch ? 0 : has ? 1 : 0.22);
-      tile.box.setStroke(has ? cVisual : cLine);
-      const s = damp(tile.group.scale.x, has ? 1 : 0.9, dt, 0.1); tile.group.scale.setScalar(s);
-      tile.group.visible = p <= word.length;
-    }
-    // countdown to the next letter
-    const done = (g && g.terminator) || !on;
-    const nextIdx = Math.min(avail, NPOS - 1), prog = t < P.gpcOnset ? t / P.gpcOnset : ((t - P.gpcOnset) % P.gpcInterval) / P.gpcInterval;
-    gpc.cd.visible = gpc.cdBg.visible = !done && !cutShort && t >= 1;
-    gpc.cdBg.position.set(gX(nextIdx) - 0.56, gpc.cdY, 0.01); gpc.cd.position.set(gX(nextIdx) - 0.56, gpc.cdY, 0.014); gpc.cd.scale.x = Math.max(0.001, prog * 1.12);
-    gpc.clock.setText(!on ? 'route switched off' : cutShort ? `stopped at cycle ${sim.result.cycle} · ${g ? g.letters.length : 0} of ${word.length} letters seen` : done ? 'whole string translated' : t < P.gpcOnset ? `first letter at cycle ${P.gpcOnset} · ${Math.max(0, Math.ceil(P.gpcOnset - t))} to go` : `next letter in ${P.gpcInterval - ((cyc - P.gpcOnset) % P.gpcInterval)} cycles`);
-    gpc.clock.setColor(!on ? cMuted : cutShort ? cOk : cGpc);
-    if (cutShort && avail <= Math.min(word.length, NPOS - 1)) {
-      const a = gX(avail), b = gX(Math.min(word.length, NPOS - 1));
-      gpc.unseen.setText(avail < word.length ? 'never reached: the word was named first' : 'end not reached: named first'); const hw = gpc.unseen.width() / 2; gpc.unseen.position.x = Math.min(Math.max((a + b) / 2, a - 0.56 + hw), 3.5 - hw);
-      gpc.unseenBar.visible = true; gpc.unseenBar.position.set((a + b) / 2, 0.68, 0.01); gpc.unseenBar.scale.set(b - a + 1.0, 0.06, 1);
-    } else { gpc.unseen.setText(''); gpc.unseenBar.visible = false; }
-
-    // parse (changes only when the route receives a letter, so rebuild text only then)
-    const key = g ? g.letters + '|' + g.terminator + '|' + g.graphemes.map(x => x.rule).join(',') + '|' + g.slots.map(s => s.sym).join('') : 'none';
-    if (key !== lastGpcKey) {
-      lastGpcKey = key;
-      const used = {};
+  function updateBuffer(view, dt, named) {
+    const { buf, cur, opts } = view, ps = cur.ps, on = opts.sublexicalRoute, parse = ps.parse, n = ps.letters.length;
+    const key = (on ? '1' : '0') + ps.letters + '|' + ps.done + '|' + word;
+    if (key !== gb.key) {
+      gb.key = key;
+      for (let s = 0; s < NSLOT; s++) {
+        const node = parse.slots[s], t = gb.slots[s], txt = graphSym(node);
+        t.label.setText(txt); t.label.setScale(txt.length > 2 ? 0.78 : 1);
+        t.set(node >= 0 && on ? 1 : 0, cSub); t.box.setStroke(node >= 0 && on ? cSub : cLine);
+        gb.names[s].setColor(node >= 0 && on ? cText : cMuted);
+      }
       for (let i = 0; i < NPOS; i++) {
-        const gr = g && g.graphemes[i], br = gpc.brackets[i], rl = gpc.ruleL[i], tl = gpc.tierL[i], cn = gpc.conn[i];
-        if (!gr) { br.visible = false; rl.setText(''); tl.setText(''); cn.visible = false; continue; }
-        const rule = gr.rule != null ? model.rules[gr.rule] : null, tier = rule ? rule.type : null, colr = col(tier ? RULE_COL[tier] : C.faint);
-        const xs = gr.lit.map(gX), x0 = Math.min(...xs), x1 = Math.max(...xs), xc = (x0 + x1) / 2;
-        br.visible = true; br.position.x = xc; br.scale.set(x1 - x0 + 1.0, 0.1, 1); br.material.color.copy(colr);
-        const lettersTxt = gr.lit.map(p => g.letters[p]).join(gr.lit.length > 1 && gr.lit[gr.lit.length - 1] - gr.lit[0] >= gr.lit.length ? '·' : '');
-        const outTxt = gr.out ? '/' + ipaStr(gr.out) + '/' : 'silent';
-        rl.setText(rule ? `${lettersTxt} → ${gr.out ? ipaStr(gr.out) : 'silent'}` : `${lettersTxt} → ?`); rl.position.x = xc; rl.setColor(colr);
-        tl.setText(rule ? TIER_SHORT[tier] + (rule.pos === 'e' ? ', final' : rule.pos === 'b' ? ', initial' : '') : 'no rule'); tl.position.x = xc; tl.setColor(colr);
-        if (tier) (used[tier] ||= []).push(`${lettersTxt} → ${outTxt}`);
-        const j = g.slots.findIndex(s => s.g === i);
-        cn.visible = j >= 0;
-        if (j >= 0) { const a = cn.geometry.attributes.position; a.setXYZ(0, xc, gpc.tierY - 0.2, 0.01); a.setXYZ(1, gX(j), gpc.outY + 0.69, 0.01); a.needsUpdate = true; cn.material.color.copy(colr); }
+        const gr = parse.graphemes[i], br = gb.brackets[i], cn = gb.conn[i];
+        if (!gr || !on) { br.visible = false; cn.visible = false; continue; }
+        const x0 = lX(gr.from), x1 = lX(gr.to), xc = (x0 + x1) / 2, placed = gr.slot >= 0;
+        br.visible = true; br.position.x = xc; br.scale.set(x1 - x0 + 0.86, 0.08, 1); br.material.color.copy(placed ? cSub : cInh);
+        cn.visible = placed;
+        if (placed) { const a = cn.geometry.attributes.position; a.setXYZ(0, xc, gb.brY + 0.06, 0.01); a.setXYZ(1, gX(gr.slot), gb.slotY - 1.05, 0.01); a.needsUpdate = true; cn.material.color.copy(gr.trained ? cSub : cInh); }
       }
-      for (let j = 0; j < NPOS; j++) {
-        const s = g && g.slots[j], tile = gpc.out[j];
-        tile.group.visible = !!s; gpc.outVal[j].setText('');
-        if (!s) continue;
-        tile.label.setText(s.blank ? 'end' : ipa(s.sym)); tile.label.setScale(s.blank ? 0.6 : 1);
-        const rule = s.g >= 0 && g.graphemes[s.g] && g.graphemes[s.g].rule != null ? model.rules[g.graphemes[s.g].rule] : null;
-        tile.tier = rule ? rule.type : null;
-      }
-      gpc.ladder.forEach(({ tier, name, label }) => {
-        const enabled = opts.rules[tier], u = used[tier];
-        name.setText(label + (enabled ? '' : ' (off)')); name.setColor(!enabled ? cFaint : u ? col(RULE_COL[tier]) : cMuted);
-      });
-      const outFx = g ? g.slots.filter(s => s.outRule != null) : [];
-      gpc.outRule.setText('then output rules' + (opts.rules.out ? '' : ' (off)')); gpc.outRule.setColor(!opts.rules.out ? cFaint : outFx.length ? col(RULE_COL.out) : cMuted);
-      gpc.outRuleEx.setText(outFx.length ? `/${ipa(outFx[0].fromSym)}/ → /${ipa(outFx[0].sym)}/` : '');
+      const lost = on ? parse.unplaced.map(g => g.text) : [];
+      gb.lost.setText(lost.length ? `no slot left for “${lost.join('”, “')}”` : '');
     }
-    for (let j = 0; j < NPOS; j++) {
-      const s = g && g.slots[j], tile = gpc.out[j]; if (!s) continue;
-      const a = on ? s.act : 0;
-      tile.set(a, tile.tier === 'body' ? cExt : cGpc); tile.box.setStroke(on ? (tile.tier === 'body' ? cExt : cGpc) : cLine);
-      gpc.outVal[j].setText(on ? '+' + (P.gpcExc * s.act).toFixed(3).replace(/^0/, '') : 'off');
+    for (let p = 0; p < NPOS; p++) {
+      const tile = gb.lets[p], has = on && p < n, ch = p < word.length ? word[p] : '';
+      tile.group.visible = p < Math.max(1, word.length);
+      tile.label.setText(has ? ps.letters[p] : ch); tile.label.setOpacity(!ch ? 0 : has ? 1 : 0.22);
+      const [, tv] = argmax(buf.letters, p * NLET, NLET);
+      tile.set(has ? 1 : 0, mixCol(cPanel, cVisual, 0.55)); tile.box.setStroke(has ? (ps.window && p >= ps.window[0] && p <= ps.window[1] && !ps.done ? cSub : cVisual) : cLine);
+      tile.label.setColor(has ? cText : cMuted);
+      const s = damp(tile.group.scale.x, has ? 1 : 0.9, dt, 0.1); tile.group.scale.setScalar(s);
+      void tv;
     }
-    // body–rime indicator
-    const body = opts.rules.body; lastBody = body;
-    gpc.lamp.material.color.copy(body ? cExt : cFaint); gpc.halo.material.opacity = body ? 0.5 + 0.4 * Math.sin(time * 3.2) : 0; gpc.halo.scale.setScalar(body ? 1 + 0.12 * Math.sin(time * 3.2) : 1);
-    gpc.bodyL.setText(body ? 'BODY–RIME · ON' : 'BODY–RIME · OFF'); gpc.bodyL.setColor(body ? cExt : cMuted);
-    gpc.bodyS.setText(body ? 'DRC 1.2 extension, not in 2001' : 'off, as in the 2001 model');
-    // re-parse notice
-    let rp = null; for (const r of run.reparses) if (r.t <= cyc) rp = r;
-    const age = rp ? t - rp.t : 99;
-    if (rp && age < 14) {
-      gpc.reparse.setText(`RE-PARSE  /${ipa(rp.from)}/ → /${ipa(rp.to)}/`); gpc.reparse.setOpacity(Math.min(1, (14 - age) / 4));
-      gpc.reparseS.setText(`old phoneme ${rp.pos + 1} stays active, competes`); gpc.reparseS.setOpacity(Math.min(1, (14 - age) / 4));
-    } else { gpc.reparse.setOpacity(0); gpc.reparseS.setOpacity(0); }
+    const cutShort = named && on && !ps.done && n < word.length;
+    gb.note.setText(cutShort ? `“${word.slice(n)}” never reached: the word was named first` : ''); gb.note.position.x = Math.min(3.2, Math.max(-3.2, (lX(n) + lX(word.length - 1)) / 2));
+    gb.lost.position.x = lX(Math.max(1, word.length) - 1) + 0.7;
   }
 
-  // ---- camera ----------------------------------------------------------------------------------------
-  let insets = { left: 0, right: 0, top: 0, bottom: 0 }, size = { w: 1, h: 1 };
+  function updateTLA(view, dt, named) {
+    const { t, cur, opts } = view, ps = cur.ps, on = opts.sublexicalRoute, out = ps.tla, parse = ps.parse;
+    const key = (on ? '1' : '0') + ps.letters + '|' + word;
+    if (key !== tla.key) {
+      tla.key = key; tla.list = []; let n = 0;
+      const cand = [];
+      for (let s = 0; s < NSLOT; s++) {
+        const node = parse.slots[s], tin = tla.ins[s], has = on && node >= 0, trained = has && !!model.wRows[s * model.NG + node];
+        tin.label.setText(has ? graphSym(node) : ''); tin.label.setScale(has && graphSym(node).length > 2 ? 0.8 : 1);
+        tin.set(has ? 1 : 0, trained ? cSub : cInh); tin.box.setStroke(has ? (trained ? cSub : cInh) : cLine); tin.trained = trained;
+        const top = on && ps.started ? topK(out, s * NPH, NPH, NCAND).filter(f => out[s * NPH + f] > 0) : [];
+        cand.push(top);
+        for (let r = 0; r < NCAND; r++) {
+          const tile = tla.cands[s][r], v = tla.vals[s][r], f = top[r];
+          tile.group.visible = f !== undefined; if (f === undefined) { v.setText(''); continue; }
+          const a = out[s * NPH + f];
+          tile.label.setText(ipa(model.phonemes[f])); tile.set(a, cSub); tile.box.setStroke(r === 0 ? cSub : mixCol(cLine, cSub, 0.4));
+          v.setText(num(a)); v.setColor(r === 0 ? cText : cMuted);
+        }
+      }
+      // the learned connections that produce these outputs: from every active input node to every candidate shown
+      for (let s = 0; s < NSLOT && on; s++) for (let r = 0; r < cand[s].length; r++) {
+        const oi = s * NPH + cand[s][r];
+        for (let j = 0; j < NSLOT; j++) {
+          const node = parse.slots[j]; if (node < 0) continue;
+          const row = model.wRows[j * model.NG + node]; if (!row) continue;
+          let w = 0; for (let k = 0; k < row.o.length; k++) if (row.o[k] === oi) { w = row.w[k]; break; }
+          if (Math.abs(w) < 0.25 || n >= MAXLINES) continue;
+          const ax = gX(j), ay = IN_Y + 0.39, bx = gX(s) - 0.68, by = candY(r), len = Math.hypot(bx - ax, by - ay), mag = Math.min(1, Math.abs(w) / 3);
+          P3.set(ax, ay, 0); Q.setFromAxisAngle(ZAX, Math.atan2(by - ay, bx - ax)); S3.set(len, 0.018 + 0.075 * mag, 1);
+          tla.mesh.setMatrixAt(n, M4.compose(P3, Q, S3));
+          tla.mesh.setColorAt(n, TMP.copy(cPanel).lerp(w > 0 ? cSub : cInh, 0.3 + 0.7 * mag));
+          tla.list.push({ ax, ay, bx, by, w, from: j, node, to: s, ph: cand[s][r], rank: r }); n++;
+        }
+      }
+      tla.mesh.count = n; tla.mesh.instanceMatrix.needsUpdate = true; if (tla.mesh.instanceColor) tla.mesh.instanceColor.needsUpdate = true;
+      tla.cand = cand;
+      tla.idle.setText(!on ? 'switched off: no assembled phonology' : !ps.started ? 'no grapheme in the buffer yet' : n === 0 && !cand.some(c => c.length) ? 'these graphemes were never trained in these slots: no output' : '');
+    }
+    // notice: a context-driven change, or a revised grapheme
+    let nt = null; for (const x of run.notices) if (x.t <= view.cyc) nt = x;
+    const age = nt ? t - nt.t : 99;
+    const showN = nt && age < 15 && on;
+    if (showN) { tla.notice.setText(nt.text); tla.notice.setOpacity(Math.min(1, (15 - age) / 4)); } else tla.notice.setOpacity(0);
+    tla.inCap.setOpacity(showN ? 0 : 1);
+    void dt; void named;
+  }
+
+  // ---- camera, picking --------------------------------------------------------------------------------
   function bounds(id) {
-    if (id && comps[id]) { const c = comps[id]; return [c.x - c.w / 2 - 0.8, c.x + c.w / 2 + 0.8, c.y - c.h / 2 - 0.8, c.y + c.h / 2 + 0.8]; }
+    if (id && comps[id]) { const c = comps[id]; return [c.left - 0.8, c.right + 0.8, c.bottom - 0.8, c.top + 0.8]; }
     let b = [1e9, -1e9, 1e9, -1e9];
-    for (const c of Object.values(comps)) b = [Math.min(b[0], c.x - c.w / 2), Math.max(b[1], c.x + c.w / 2), Math.min(b[2], c.y - c.h / 2), Math.max(b[3], c.y + c.h / 2)];
-    return [b[0] - 0.4, b[1] + 0.4, b[2] - 0.4, b[3] + 0.4];
+    for (const c of Object.values(comps)) b = [Math.min(b[0], c.left), Math.max(b[1], c.right), Math.min(b[2], c.bottom), Math.max(b[3], c.top)];
+    return [b[0] - 1.7, b[1] + 0.4, b[2] - 0.4, b[3] + 0.4];
   }
-  function goal(id) {
-    const [x0, x1, y0, y1] = bounds(id), W = size.w, H = size.h;
-    const fw = Math.max(200, W - insets.left - insets.right), fh = Math.max(200, H - insets.top - insets.bottom);
-    const tan = Math.tan((camera.fov * Math.PI / 180) / 2);
-    const d = Math.max(((y1 - y0) / 2) / tan * (H / fh), ((x1 - x0) / 2) / (tan * camera.aspect) * (W / fw)) * 1.03;
-    const T = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0);
-    return { T, P: T.clone().add(new THREE.Vector3(0, 0, 1).multiplyScalar(d)) };
-  }
-  function focus(id, instant = false) {
-    const g = goal(id); selected = id || null;
-    if (instant) { camera.position.copy(g.P); controls.target.copy(g.T); fly.on = false; } else { fly.T.copy(g.T); fly.P.copy(g.P); fly.on = true; }
-  }
-  function resize(w, h, ins) {
-    size = { w, h }; insets = ins;
-    renderer.setSize(w, h); camera.aspect = w / h;
-    const cx = ins.left + (w - ins.left - ins.right) / 2, cy = ins.top + (h - ins.top - ins.bottom) / 2;
-    camera.setViewOffset(w, h, Math.round(w / 2 - cx), Math.round(h / 2 - cy), w, h);
-    camera.updateProjectionMatrix();
-  }
-  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  function focus(id, instant = false) { selected = id || null; vp.frame(bounds(id), instant); }
   function pick(clientX, clientY) {
-    const r = renderer.domElement.getBoundingClientRect();
-    mouse.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(mouse, camera);
-    const hs = ray.intersectObjects(hits, false).filter(h => { let o = h.object; while (o) { if (o.visible === false) return false; o = o.parent; } return true; });
+    const hs = vp.pick(clientX, clientY, hits);
     const u = hs.find(h => h.object.userData.unit), p = hs.find(h => h.object.userData.pipe), c = hs.find(h => h.object.userData.component);
-    return { unit: u ? u.object.userData.unit : null, pipe: p ? p.object.userData.pipe : null, component: c ? c.object.userData.component : null };
+    const res = { unit: u ? u.object.userData.unit : null, pipe: p ? p.object.userData.pipe : null, component: c ? c.object.userData.component : null, conn: null };
+    if (res.component === 'tla' && !res.unit && tla.list.length) {      // a learned connection under the pointer?
+      const wp = vp.worldAt(clientX, clientY);
+      if (wp) {
+        const x = wp.x - comps.tla.x, y = wp.y - comps.tla.y; let best = null, bd = 0.13;
+        for (const l of tla.list) {
+          const dx = l.bx - l.ax, dy = l.by - l.ay, k = Math.min(1, Math.max(0, ((x - l.ax) * dx + (y - l.ay) * dy) / (dx * dx + dy * dy)));
+          const d = Math.hypot(x - (l.ax + k * dx), y - (l.ay + k * dy)); if (d < bd) { bd = d; best = l; }
+        }
+        res.conn = best;
+      }
+    }
+    return res;
   }
   // resolve a picked unit to the model unit it currently shows
   function resolve(u) {
     if (!u) return null;
-    if (u.type === 'letter') return { type: 'letter', p: u.p, id: letters[u.p].top[u.rank] };
+    if (u.type === 'letter') return { type: 'letter', p: u.p, id: letters[u.p].top };
     if (u.type === 'phoneme') return { type: 'phoneme', p: u.p, id: phm[u.p].top[u.rank] };
     if (u.type === 'orth') return orthLex.rows[u.row].unit < 0 ? null : { type: 'orth', id: orthLex.rows[u.row].unit };
     if (u.type === 'phon') return phonLex.rows[u.row].unit < 0 ? null : { type: 'phon', id: phonLex.rows[u.row].unit };
+    if (u.type === 'tla') { const f = tla.cand && tla.cand[u.s][u.rank]; return f === undefined ? null : { type: 'tla', s: u.s, id: f }; }
     return { ...u };
   }
-  const render = () => renderer.render(scene, camera);
-  return { renderer, scene, camera, controls, comps, pipes, setRun, update, render, resize, focus, pick, resolve, isFlying: () => fly.on, bodyOn: () => !!(run && lastBody), getSelected: () => selected, setHover: id => { hovered = id; } };
+  return { renderer: vp.renderer, scene, camera: vp.camera, controls: vp.controls, comps, pipes, setRun, update, render: vp.render, resize: vp.resize, focus, pick, resolve, isFlying: vp.isFlying, getSelected: () => selected, setHover: id => { hovered = id; } };
 }

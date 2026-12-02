@@ -1,4 +1,4 @@
-<title>DRC Reading Lab</title>
+<title>CDP+ Reading Lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -9,7 +9,7 @@
 :root {
   --bg: #0a0d16; --panel: rgba(15, 20, 35, 0.9); --panel-solid: #0f1423; --line: rgba(130, 150, 210, 0.18);
   --fg: #eef1fa; --muted: #8b95b3;
-  --visual: #6fe3ff; --lexical: #ffb547; --gpc: #ff5aa0; --inhib: #8f93ff; --ok: #6dfc9f; --ext: #42f5c8;
+  --visual: #6fe3ff; --lexical: #ffb547; --sub: #ff5aa0; --inhib: #8f93ff; --ok: #6dfc9f;
   --font-display: "Space Grotesk", "Noto Sans", system-ui, sans-serif;
   --font-body: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -55,10 +55,9 @@ button { cursor: pointer; }
 #inspClose { position: sticky; top: 8px; float: right; margin: 8px 10px -36px 0; z-index: 2; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-solid); font-size: 16px; line-height: 1; }
 
 /* caption: what is happening now */
-.caption { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: min(900px, calc(100vw - 64px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); font-size: 14.5px; line-height: 1.4; transition: border-color .3s var(--ease); }
+.caption { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(162px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: min(900px, calc(100vw - 64px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); font-size: 14.5px; line-height: 1.4; transition: border-color .3s var(--ease); }
 .caption .cyc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; border-right: 1px solid var(--line); padding-right: 12px; font-variant-numeric: tabular-nums; }
-.caption[data-kind="gpc"] { border-color: color-mix(in srgb, var(--gpc) 55%, transparent); }
-.caption[data-kind="ext"] { border-color: color-mix(in srgb, var(--ext) 55%, transparent); }
+.caption[data-kind="sub"] { border-color: color-mix(in srgb, var(--sub) 55%, transparent); }
 .caption[data-kind="lex"] { border-color: color-mix(in srgb, var(--lexical) 55%, transparent); }
 .caption[data-kind="visual"] { border-color: color-mix(in srgb, var(--visual) 55%, transparent); }
 .caption[data-kind="conflict"] { border-color: color-mix(in srgb, var(--inhib) 65%, transparent); }
@@ -66,7 +65,7 @@ button { cursor: pointer; }
 #capGo { background: var(--fg); color: var(--bg); border: 0; border-radius: 8px; padding: 5px 12px; font-weight: 600; white-space: nowrap; }
 
 /* inspector */
-.insp { top: calc(12px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: 316px; bottom: calc(152px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; box-sizing: border-box; transition: transform .45s var(--ease), opacity .3s; }
+.insp { top: calc(12px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: 316px; bottom: calc(164px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; box-sizing: border-box; transition: transform .45s var(--ease), opacity .3s; }
 .insp.closed { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .insp section { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .insp section:last-child { border-bottom: 0; }
@@ -78,11 +77,12 @@ button { cursor: pointer; }
 #back[hidden] { display: none; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 0; }
 .kv dt { color: var(--muted); }
+.kv dd { overflow-wrap: anywhere; }
 .kv dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .big { font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.08em; }
 .pron { font-size: 24px; letter-spacing: 0.04em; }
 .pron.named { color: var(--ok); }
-.badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; font-family: var(--font-body); }
+.badge { display: inline-block; white-space: nowrap; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; font-family: var(--font-body); }
 .rowbar { display: grid; grid-template-columns: 86px 1fr 46px; gap: 8px; align-items: center; font-size: 12.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .rowbar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rowbar .tr { height: 8px; background: rgba(255,255,255,0.07); border-radius: 4px; overflow: hidden; }
@@ -99,9 +99,9 @@ button { cursor: pointer; }
 #moments li .c { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11px; padding-top: 2px; }
 #moments li.past { color: var(--fg); }
 #moments li.now { background: rgba(255,255,255,0.08); color: var(--fg); }
-#moments li[data-kind="gpc"] .c { color: var(--gpc); } #moments li[data-kind="lex"] .c { color: var(--lexical); }
+#moments li[data-kind="sub"] .c { color: var(--sub); } #moments li[data-kind="lex"] .c { color: var(--lexical); }
 #moments li[data-kind="visual"] .c { color: var(--visual); } #moments li[data-kind="conflict"] .c { color: var(--inhib); }
-#moments li[data-kind="named"] .c, #moments li[data-kind="crit"] .c { color: var(--ok); } #moments li[data-kind="ext"] .c { color: var(--ext); }
+#moments li[data-kind="named"] .c, #moments li[data-kind="crit"] .c { color: var(--ok); }
 
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .toggle .lab { display: flex; flex-direction: column; }
@@ -110,29 +110,43 @@ button { cursor: pointer; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #aab3cf; transition: transform .28s var(--ease), background .25s; }
 .switch[aria-checked="true"] { background: color-mix(in srgb, var(--sw, var(--visual)) 40%, transparent); }
 .switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--sw, var(--visual)); }
-.body-rime { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; transition: border-color .35s var(--ease), box-shadow .35s var(--ease), background .35s; }
-.body-rime.on { border-color: var(--ext); box-shadow: 0 0 0 1px rgba(66,245,200,0.25), 0 0 26px rgba(66,245,200,0.16) inset; background: rgba(66,245,200,0.05); }
-.body-rime .status { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
-.body-rime .lamp { width: 9px; height: 9px; border-radius: 50%; background: #3a4258; transition: all .3s; }
-.body-rime.on .lamp { background: var(--ext); box-shadow: 0 0 10px var(--ext), 0 0 22px var(--ext); animation: lamp 1.8s ease-in-out infinite; }
-.body-rime.on .status { color: var(--ext); }
-@keyframes lamp { 50% { box-shadow: 0 0 4px var(--ext), 0 0 10px var(--ext); } }
-.rules { display: flex; flex-direction: column; gap: 8px; }
+.cfg { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 8px; transition: border-color .35s var(--ease), box-shadow .35s var(--ease), background .35s; }
+.cfg.on { border-color: rgba(238,241,250,0.75); box-shadow: 0 0 0 1px rgba(238,241,250,0.18), 0 0 26px rgba(238,241,250,0.10) inset; background: rgba(255,255,255,0.05); }
+.cfg .status { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); line-height: 1.4; }
+.lamp { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #3a4258; transition: all .3s; }
+.cfg:not(.on) .lamp { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 70%, transparent); }
+.cfg.on .lamp { background: var(--fg); box-shadow: 0 0 10px var(--fg), 0 0 22px var(--fg); animation: lamp 1.8s ease-in-out infinite; }
+.cfg.on .status { color: var(--fg); }
+#cfgReset { align-self: flex-start; background: rgba(255,255,255,0.08); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+@keyframes lamp { 50% { box-shadow: 0 0 4px var(--fg), 0 0 10px var(--fg); } }
+.opts { display: flex; flex-direction: column; gap: 5px; }
+.opt { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 9px; align-items: center; text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 12.5px; transition: background .25s, border-color .25s, transform .15s var(--ease); }
+.opt:hover { background: rgba(255,255,255,0.07); }
+.opt:active { transform: scale(0.985); }
+.opt .pg { color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.opt small { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.4; display: none; }
+.opt[aria-checked="true"] { border-color: rgba(238,241,250,0.8); background: rgba(255,255,255,0.1); }
+.opt[aria-checked="true"] small { display: block; }
+.opt[aria-checked="true"] .lamp { background: var(--fg); box-shadow: 0 0 9px rgba(255,255,255,0.9); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 7px 6px; font-size: 12px; transition: background .2s, color .2s; }
-.seg button[aria-pressed="true"] { background: rgba(255,255,255,0.12); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,0.16); box-shadow: inset 0 0 0 1px rgba(238,241,250,0.75); border-radius: 9px; }
+.seg button small { display: block; color: var(--muted); font-size: 10px; font-family: var(--font-mono); }
+.seg.four { grid-template-columns: 1fr 1fr; }
 .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; color: var(--muted); }
 .legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
 .legend .ends { grid-column: 1 / -1; }
 details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 table.t1 { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
 table.t1 td { padding: 2px 0; border-bottom: 1px solid var(--line); }
-table.t1 td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+table.t1 td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.t1 tr.chg td { color: var(--fg); font-weight: 600; }
+table.t1 s { color: var(--muted); font-weight: 400; }
 .note { font-size: 11px; color: var(--muted); line-height: 1.5; margin: 0; }
 
 /* dock: transport + cascade timeline */
-.dock { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 128px; padding: 8px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; box-sizing: border-box; }
+.dock { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 140px; padding: 8px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; box-sizing: border-box; }
 .transport { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; align-items: center; }
 .transport .wide { grid-column: 1 / -1; display: flex; gap: 6px; }
 .tbtn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); display: grid; place-items: center; transition: background .2s, transform .15s var(--ease); padding: 0; }
@@ -142,7 +156,7 @@ table.t1 td:last-child { text-align: right; font-family: var(--font-mono); font-
 .tbtn.play { width: 46px; height: 46px; border-radius: 50%; background: var(--fg); color: var(--bg); border: 0; }
 .pill { flex: 1; border: 1px solid var(--line); background: rgba(255,255,255,0.04); border-radius: 9px; padding: 5px 8px; font-size: 12px; white-space: nowrap; transition: background .25s, border-color .25s, color .25s; }
 .pill[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-#tl { width: 100%; height: 110px; display: block; cursor: ew-resize; touch-action: none; }
+#tl { width: 100%; height: 122px; display: block; cursor: ew-resize; touch-action: none; }
 .right { display: flex; flex-direction: column; gap: 6px; width: 176px; }
 .seg.mode button { padding: 5px 4px; }
 .seg.mode button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
@@ -164,24 +178,27 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
 #inspToggle { display: none; }
 @media (max-width: 900px) {
   .insp { width: min(316px, calc(100vw - 32px)); }
-  .caption { max-width: calc(100vw - 32px); bottom: calc(196px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
-  .dock { height: 172px; grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 6px; }
+  .caption { max-width: calc(100vw - 32px); bottom: calc(224px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
+  .dock { height: 200px; grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 6px; }
   .dock .right { display: none; }
   .transport { grid-template-columns: repeat(4, auto) 1fr; }
   .transport .wide { grid-column: auto; }
-  #tl { height: 86px; }
+  #tl { height: 104px; }
+  .transport { gap: 6px; }
+  .pill { padding: 5px 6px; }
   #inspToggle { display: grid; }
   .chips { display: none; }
   .openbtn { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .body-rime.on .lamp { animation: none; } .insp { transition: none; } }
+@media (max-width: 420px) { #slow { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cfg.on .lamp { animation: none; } .insp { transition: none; } }
 </style>
 
 <div id="app">
   <div id="scene"></div>
 
   <header class="float topbar">
-    <div class="brand"><h1>DRC Reading Lab</h1><span>Coltheart et al. (2001)</span></div>
+    <div class="brand"><h1>CDP+ Reading Lab</h1><span>Perry, Ziegler &amp; Zorzi (2007)</span></div>
     <form id="readForm" autocomplete="off">
       <input id="word" name="word" maxlength="8" placeholder="Any word or nonword, up to 8 letters" aria-label="Letter string to read aloud" spellcheck="false">
       <button class="primary" type="submit">Read aloud</button>
@@ -207,38 +224,42 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
       <ol id="moments"></ol>
     </section>
     <section>
-      <h2>Routes (lesions, p. 221)</h2>
-      <div class="toggle"><span class="lab">Lexical non-semantic route<small>letters → lexicons → phonemes</small></span><button class="switch" id="swLex" role="switch" aria-checked="true" style="--sw: var(--lexical)" aria-label="Lexical route"></button></div>
-      <div class="toggle"><span class="lab">GPC route (nonlexical)<small>serial grapheme–phoneme rules</small></span><button class="switch" id="swGpc" role="switch" aria-checked="true" style="--sw: var(--gpc)" aria-label="GPC route"></button></div>
-    </section>
-    <section>
-      <h2>GPC rule set</h2>
-      <div class="body-rime" id="bodyBox">
-        <div class="toggle"><span class="lab">Body–rime rules<small>translate a whole rime in one step</small></span><button class="switch" id="swBody" role="switch" aria-checked="false" style="--sw: var(--ext)" aria-label="Body–rime rules"></button></div>
-        <div class="status"><span class="lamp"></span><span id="bodyStatus">Off · faithful to the 2001 rule set</span></div>
+      <h2>Model version (pp. 296–298)</h2>
+      <div class="cfg" id="cfgBox">
+        <div class="status"><span class="lamp"></span><span id="cfgStatus">Standard CDP+ · the parameters of Appendix B</span></div>
+        <button type="button" id="cfgReset" hidden>Back to the standard model</button>
       </div>
-      <div class="rules" id="ruleToggles"></div>
+      <div class="opts" id="variantList" role="radiogroup" aria-label="Model version"></div>
+      <div class="toggle"><span class="lab">Lexical route<small>letters → lexicons → output buffer</small></span><button class="switch" id="swLex" role="switch" aria-checked="true" style="--sw: var(--lexical)" aria-label="Lexical route"></button></div>
+      <div class="toggle"><span class="lab">Sublexical route<small>parser → graphemic buffer → TLA network</small></span><button class="switch" id="swSub" role="switch" aria-checked="true" style="--sw: var(--sub)" aria-label="Sublexical route"></button></div>
     </section>
     <section>
       <h2>Naming criterion</h2>
-      <div class="seg" role="group" aria-label="Naming criterion">
-        <button type="button" id="critFast" aria-pressed="true">Speeded · .43</button>
-        <button type="button" id="critSlow" aria-pressed="false">At leisure · .70</button>
-      </div>
+      <div class="seg four" id="critList" role="group" aria-label="Naming criterion"></div>
+      <p class="note">How active a phoneme must be to be spoken. The paper lowers it for lists of nonwords and raises it for lists of pseudohomophones.</p>
+    </section>
+    <section>
+      <h2>Parsing speed (p. 295)</h2>
+      <div class="seg" id="speedList" role="group" aria-label="Cycles per letter"></div>
+      <p class="note">Among hard filler words, readers slow the sublexical route down: one letter every 17 cycles instead of 15.</p>
+    </section>
+    <section>
+      <h2>Lesions (pp. 288–289, 295)</h2>
+      <div class="opts" id="lesionList" role="radiogroup" aria-label="Lesion"></div>
     </section>
     <section>
       <h2>How to read the diagram</h2>
       <div class="legend">
         <span><i style="background:var(--visual)"></i>Visual input</span>
         <span><i style="background:var(--lexical)"></i>Lexical route</span>
-        <span><i style="background:var(--gpc)"></i>GPC route</span>
+        <span><i style="background:var(--sub)"></i>Sublexical route</span>
         <span><i style="background:var(--inhib)"></i>Inhibition</span>
         <span><i style="background:var(--ok)"></i>Criterion / named</span>
-        <span><i style="background:var(--ext)"></i>Body–rime (1.2)</span>
-        <span class="ends">A unit's fill level is its activation. Pathways end in an arrowhead (excitation) or a round end (inhibition), as in Fig. 7. Each pulse is the signal sent during one cycle.</span>
+        <span><i style="background:var(--fg)"></i>Changed setting</span>
+        <span class="ends">A unit's fill level is its activation. Pathways end in an arrowhead (excitation) or a round end (inhibition); a dashed grey pathway is switched off. Each pulse is the signal sent during one cycle. In the TLA network, a line is a learned connection: rose excites, violet inhibits, thicker is stronger.</span>
       </div>
       <details>
-        <summary>Table 1 parameters (p. 218)</summary>
+        <summary>Parameters in use (Appendix B, p. 310)</summary>
         <table class="t1" id="t1"></table>
       </details>
       <p class="note" id="dataNote"></p>
@@ -275,7 +296,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
           <option value="1">1 cycle</option>
           <option value="5">5 cycles</option>
           <option value="10">10 cycles</option>
-          <option value="gpc">to the next GPC letter</option>
+          <option value="unit">to the next window step</option>
         </select>
       </label>
     </div>

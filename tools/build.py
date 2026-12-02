@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle index.html + src/*.js into single-file pages in dist/.
 
-  dist/drc-reading-lab.html  — standalone: double-click to open (needs internet for Three.js)
+  dist/cdp-plus-lab.html  — standalone: double-click to open (needs internet for Three.js)
   dist/artifact.html         — same page without the <html>/<head> wrapper, for publishing as an Artifact
   docs/index.html            — copy of the standalone page that GitHub Pages serves (one file, so a reload
                                never mixes old and new code)
@@ -13,7 +13,7 @@ import pathlib, re, datetime
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 src = lambda p: (ROOT / p).read_text()
 
-MODULES = ["src/data.js", "src/drc.js", "src/ui3d.js", "src/common.js", "src/stage.js", "src/app.js"]   # dependency order
+MODULES = ["src/data.js", "src/cdp.js", "src/ui3d.js", "src/nav.js", "src/player.js", "src/common.js", "src/stage.js", "src/app.js"]   # dependency order
 strip_exports = lambda s: re.sub(r"^export (const|class|function) ", r"\1 ", s, flags=re.M)
 three_imports, bodies = [], []
 for m in MODULES:
@@ -32,7 +32,8 @@ dist = ROOT / "dist"; dist.mkdir(exist_ok=True)
 standalone = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
               '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
               + page.replace("<div id=\"app\">", "</head>\n<body>\n<div id=\"app\">", 1) + "\n</body>\n</html>\n")
-(dist / "drc-reading-lab.html").write_text(standalone)
+(dist / "cdp-plus-lab.html").write_text(standalone)
+(ROOT / "docs").mkdir(exist_ok=True)
 (ROOT / "docs" / "index.html").write_text(standalone)
 (ROOT / "docs" / ".nojekyll").write_text("")
-print(f"build {stamp}: docs/index.html, dist/drc-reading-lab.html {len(standalone) // 1024} KB, dist/artifact.html {len(page) // 1024} KB")
+print(f"build {stamp}: docs/index.html, dist/cdp-plus-lab.html {len(standalone) // 1024} KB, dist/artifact.html {len(page) // 1024} KB")
