@@ -263,7 +263,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
         <span><i style="background:var(--inhib)"></i>Inhibition</span>
         <span><i style="background:var(--ok)"></i>Criterion / named</span>
         <span><i style="background:var(--fg)"></i>Changed setting</span>
-        <span class="ends">A unit's fill level is its activation. Pathways end in an arrowhead (excitation) or a round end (inhibition); a dashed grey pathway is switched off. Each pulse is the signal sent during one cycle. In the TLA network, a line is a learned connection: rose excites, violet inhibits, thicker is stronger.</span>
+        <span class="ends">A unit's fill level is its activation. Pathways end in an arrowhead (excitation) or a round end (inhibition); a dashed grey pathway is switched off. Each pulse is the signal sent during one cycle. In the TLA network, a line is a learned connection: rose excites, violet inhibits, thicker is stronger. The diagram reads top to bottom, print to speech, like every lab in this series; the paper's Figure 4 draws the same model bottom to top.</span>
       </div>
       <details>
         <summary>Parameters in use (Appendix B, p. 310)</summary>
@@ -271,7 +271,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
       </details>
       <p class="note" id="dataNote"></p>
       <p class="note">Moving around: click and drag to slide the diagram (one finger on a trackpad). Pinch or scroll to zoom. Click a box to fly to it; Esc returns to the overview.</p>
-      <p class="note" id="buildNote">Build: 2026-12-02 01:56</p>
+      <p class="note" id="buildNote">Build: 2026-12-02 02:29</p>
     </section>
   </aside>
 
@@ -1191,18 +1191,19 @@ const PITCH = 1.3, slotX = p => (p - (NPOS - 1) / 2) * PITCH;        // letter /
 const GP = 1.72, gX = s => (s - (NSLOT - 1) / 2) * GP;               // slots of the sublexical route
 const LP = 1.02, lX = p => (p - (NPOS - 1) / 2) * LP;                // letters taken by the parser
 const NROW = 5, NCAND = 3, MAXLINES = 220;
-// Layout follows Figure 4: print at the bottom, speech at the top, the lexical route on the left and the
-// sublexical route (graphemic buffer → TLA network) on the right, meeting in the phonological output buffer.
+// Layout: the components and connections of Figure 4, read top to bottom like every lab in the series: print at the
+// top, speech at the bottom (Figure 4 itself is drawn bottom-up; see docs/SPEC.md D14). The lexical route is on the
+// left and the sublexical route (graphemic buffer → TLA network) on the right, meeting in the phonological output buffer.
 const LAYOUT = {
-  feat: { x: 0, y: -8.25, w: 11.6, h: 2.3, title: 'Feature detectors', color: 'visual' },
-  let: { x: 0, y: -4.9, w: 11.6, h: 3.0, title: 'Letter nodes', color: 'visual' },
-  orth: { x: -13.2, y: -6.3, w: 9.6, h: 6.2, title: 'Orthographic lexicon', color: 'lexical' },
-  phon: { x: -13.2, y: 0.7, w: 9.6, h: 6.2, title: 'Phonological lexicon', color: 'lexical' },
-  gbuf: { x: 16.6, y: -6.9, w: 15.4, h: 5.0, title: 'Graphemic buffer', color: 'sub' },
-  tla: { x: 16.6, y: 0.4, w: 15.4, h: 7.6, title: 'TLA sublexical network', color: 'sub' },
-  phm: { x: 0, y: 7.3, w: 11.6, h: 5.2, title: 'Phonological output buffer', color: 'ok' },
-  speech: { x: 11.4, y: 7.9, w: 6.6, h: 2.8, title: 'Speech', color: 'ok' },
-  sem: { x: 1.6, y: -0.3, w: 5.2, h: 2.4, title: 'Semantics', color: 'faint', ghost: true },
+  feat: { x: 0, y: 8.25, w: 11.6, h: 2.3, title: 'Feature detectors', color: 'visual' },
+  let: { x: 0, y: 4.9, w: 11.6, h: 3.0, title: 'Letter nodes', color: 'visual' },
+  orth: { x: -13.2, y: -0.25, w: 9.6, h: 5.9, title: 'Orthographic lexicon', color: 'lexical' },
+  phon: { x: -13.2, y: -6.95, w: 9.6, h: 5.9, title: 'Phonological lexicon', color: 'lexical' },
+  gbuf: { x: 16.6, y: 6.4, w: 15.4, h: 5.0, title: 'Graphemic buffer', color: 'sub' },
+  tla: { x: 16.6, y: -0.9, w: 15.4, h: 7.6, title: 'TLA sublexical network', color: 'sub' },
+  phm: { x: 0, y: -7.3, w: 11.6, h: 5.2, title: 'Phonological output buffer', color: 'ok' },
+  speech: { x: 11.4, y: -7.9, w: 6.6, h: 2.8, title: 'Speech', color: 'ok' },
+  sem: { x: 0, y: -0.8, w: 5.2, h: 2.4, title: 'Semantics', color: 'faint', ghost: true },
 };
 const vis = a => (a > 1e-4 ? Math.min(1, 0.3 + 0.7 * Math.sqrt(a)) : 0);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -1297,7 +1298,7 @@ function createStage(host) {
   const gb = { slots: [], names: [], lets: [], brackets: [], conn: [], key: null };
   {
     const c = comps.gbuf, g = c.g;
-    gb.slotY = 0.62; gb.letY = -1.62; gb.brY = -1.04;
+    gb.slotY = -1.0; gb.letY = 0.72; gb.brY = 0.14;
     for (let s = 0; s < NSLOT; s++) {
       const t = new Tile({ w: 1.42, h: 1.1, size: 0.56, font: 'mono', color: C.sub }); t.group.position.set(gX(s), gb.slotY, 0.01); g.add(t.group); gb.slots.push(t);
       gb.names.push(cap(g, SLOT_NAMES[s], gX(s), gb.slotY - 0.82, C.muted, 0.32, 'center'));
@@ -1311,13 +1312,13 @@ function createStage(host) {
       const ln = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col('sub'), transparent: true, opacity: 0.9 })); ln.visible = false; ln.frustumCulled = false; g.add(ln); gb.conn.push(ln);
     }
     fine(cap(g, 'LETTERS SELECTED BY THE PARSER', -c.w / 2 + 0.36, gb.letY, C.muted, 0.22));
-    gb.note = cap(g, '', 0, gb.letY - 0.66, C.ok, 0.28, 'center');
-    gb.lost = cap(g, '', lX(7) + 0.75, gb.brY, C.inhib, 0.26, 'left');
+    gb.note = cap(g, '', 0, gb.brY, C.ok, 0.26, 'left');
+    gb.lost = cap(g, '', lX(7) + 0.75, gb.letY, C.inhib, 0.26, 'left');
   }
 
   // ---- 6. the TLA network: active input nodes, their learned connections, graded output ----------------
   const tla = { ins: [], cands: [], vals: [], lines: [], key: null, list: [] };
-  const candY = r => 2.14 - r * 0.7, IN_Y = -2.75, lineGeo = new THREE.PlaneGeometry(1, 1); lineGeo.translate(0.5, 0, 0);
+  const candY = r => -0.95 - r * 0.7, IN_Y = 2.0, lineGeo = new THREE.PlaneGeometry(1, 1); lineGeo.translate(0.5, 0, 0);
   {
     const c = comps.tla, g = c.g;
     for (let s = 0; s < NSLOT; s++) {
@@ -1334,32 +1335,32 @@ function createStage(host) {
     }
     tla.mesh = new THREE.InstancedMesh(lineGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.95 }), MAXLINES);
     tla.mesh.renderOrder = 1.5; tla.mesh.frustumCulled = false; tla.mesh.count = 0; tla.mesh.position.z = 0.006; g.add(tla.mesh);
-    tla.inCap = fine(cap(g, 'INPUT LAYER · 8 slots × 96 grapheme nodes · the active node of each slot is shown, clamped at 1', c.w / 2 - 0.36, -3.55, C.muted, 0.2, 'right'));
-    fine(cap(g, 'OUTPUT LAYER · 8 slots × 43 phoneme nodes · the strongest three of each slot, with their activation', -c.w / 2 + 0.36, 2.67, C.muted, 0.2, 'left'));
-    tla.notice = cap(g, '', -c.w / 2 + 0.36, -3.52, C.sub, 0.3, 'left', 700);
-    tla.idle = cap(g, '', 0, -0.9, C.muted, 0.34, 'center', 500);
+    tla.inCap = fine(cap(g, 'INPUT LAYER · 8 slots × 96 grapheme nodes · the active node of each slot is shown, clamped at 1', c.w / 2 - 0.36, 2.64, C.muted, 0.2, 'right'));
+    fine(cap(g, 'OUTPUT LAYER · 8 slots × 43 phoneme nodes · the strongest three of each slot, with their activation', -c.w / 2 + 0.36, -3.03, C.muted, 0.2, 'left'));
+    tla.notice = cap(g, '', -c.w / 2 + 0.36, -3.44, C.sub, 0.3, 'left', 700);
+    tla.idle = cap(g, '', 0, 0.35, C.muted, 0.34, 'center', 500);
   }
 
   // ---- 7. phonological output buffer: one bucket per slot, filling toward the criterion ----------------
   const phm = [];
   {
-    const g = comps.phm.g, by = 0.05, bh = 2.0;
+    const g = comps.phm.g, by = -0.25, bh = 2.0;
     for (let s = 0; s < NSLOT; s++) {
       const x = slotX(s);
       const main = new Tile({ w: 0.8, h: bh, size: 0.5, font: 'ipa', color: C.lexical }); main.group.position.set(x - 0.17, by, 0.01); g.add(main.group);
       const rival = new Tile({ w: 0.34, h: bh, size: 0.2, font: 'ipa', color: C.sub, r: 0.07 }); rival.group.position.set(x + 0.44, by, 0.01); g.add(rival.group);
       const crit = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.035), flat('ok', 0.8)); crit.position.set(x + 0.02, 0, 0.02); crit.renderOrder = 6; g.add(crit);
-      const inLex = new THREE.Mesh(upGeo, flat('lexical')); inLex.position.set(x - 0.42, -2.42, 0.01); inLex.scale.set(0.22, 0.001, 1); g.add(inLex);
-      const inSub = new THREE.Mesh(upGeo, flat('sub')); inSub.position.set(x - 0.12, -2.42, 0.01); inSub.scale.set(0.22, 0.001, 1); g.add(inSub);
+      const inLex = new THREE.Mesh(upGeo, flat('lexical')); inLex.position.set(x - 0.42, 0.95, 0.01); inLex.scale.set(0.22, 0.001, 1); g.add(inLex);
+      const inSub = new THREE.Mesh(upGeo, flat('sub')); inSub.position.set(x - 0.12, 0.95, 0.01); inSub.scale.set(0.22, 0.001, 1); g.add(inSub);
       const val = makeLabel('', { size: 0.3, font: 'mono', weight: 500, color: C.muted }); val.position.set(x - 0.17, by - bh / 2 - 0.3, 0.01); g.add(val);
-      const nm = cap(g, SLOT_NAMES[s], x + 0.4, -2.2, C.muted, 0.26, 'center');
+      const nm = cap(g, SLOT_NAMES[s], x + 0.4, 1.17, C.muted, 0.26, 'center');
       const vs = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.05), flat('inhib', 0)); vs.position.set(x + 0.2, by + bh / 2 - 0.3, 0.02); g.add(vs);
       addHit(g, 0.8, bh, x - 0.17, by, { unit: { type: 'phoneme', p: s, rank: 0 } });
       addHit(g, 0.34, bh, x + 0.44, by, { unit: { type: 'phoneme', p: s, rank: 1 } });
       phm.push({ main, rival, crit, inLex, inSub, val, nm, vs, top: [0, 0], by, bh });
     }
     phm.critLabel = cap(g, '', slotX(7) + 0.7, 0, C.ok, 0.28, 'left');
-    phm.settle = cap(g, '', -comps.phm.w / 2 + 0.36, comps.phm.h / 2 - 1.24, C.muted, 0.28, 'left', 500);
+    phm.settle = cap(g, '', -comps.phm.w / 2 + 0.36, -comps.phm.h / 2 + 0.45, C.muted, 0.28, 'left', 500);
   }
 
   // ---- 8. speech + semantics placeholder -------------------------------------------------------------
@@ -1370,7 +1371,7 @@ function createStage(host) {
     speech.sub = makeLabel('', { size: 0.3, weight: 500, color: C.muted }); speech.sub.position.set(0, -0.98, 0.01); g.add(speech.sub);
     const s = comps.sem.g;
     cap(s, 'not implemented', 0, -0.2, C.muted, 0.27, 'center'); cap(s, 'in CDP+ (dashed in Fig. 4)', 0, -0.62, C.muted, 0.25, 'center');
-    for (const [x1, y1, x2, y2] of [[comps.sem.left, comps.sem.y - 0.5, comps.orth.right, comps.orth.top - 0.25], [comps.sem.left, comps.sem.y + 0.3, comps.phon.right, comps.phon.bottom + 0.3]]) {
+    for (const [x1, y1, x2, y2] of [[comps.sem.left, comps.sem.y + 0.5, comps.orth.right, comps.orth.bottom + 0.6], [comps.sem.left, comps.sem.y - 0.5, comps.phon.right, comps.phon.top - 0.4]]) {
       const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, y1, 0), new THREE.Vector3(x2, y2, 0)]), new THREE.LineDashedMaterial({ color: col('faint'), dashSize: 0.22, gapSize: 0.2 })); ln.computeLineDistances(); scene.add(ln);
     }
   }
@@ -1387,41 +1388,45 @@ function createStage(host) {
   const fmtW = (v, inh) => (inh ? '−' : '+') + num(Math.abs(v), 3).replace(/0+$/, '').replace(/\.$/, '.0');
   // id, from [component, side, offset], to [...], kind, colour, parameter (or text), group it belongs to, title, role
   const PATHS = [
-    ['FLe', ['feat', 'top', -0.7], ['let', 'bottom', -0.7], 'exc', 'visual', 'featureLetterExc', 'vis', 'Features → letters (excitation)', 'Each feature excites every letter that has it. Features only send activation forward.'],
-    ['FLi', ['feat', 'top', 0.7], ['let', 'bottom', 0.7], 'inh', 'inhib', 'featureLetterInh', 'vis', 'Features → letters (inhibition)', 'Each feature inhibits every letter that lacks it, so only the letter that fits all 14 features rises.'],
-    ['LOe', ['let', 'left', 0.9], ['orth', 'right', 2.3], 'exc', 'lexical', 'letterOrthExc', 'lex', 'Letters → orthographic lexicon (excitation)', 'A letter excites every word that has it in that position. Null letters count: every word is eight letters long.'],
-    ['LOi', ['let', 'left', 0.1], ['orth', 'right', 1.5], 'inh', 'inhib', 'letterOrthInh', 'lex', 'Letters → orthographic lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position. One wrong letter outweighs seven right ones, so spelling neighbours stay silent unless phonology feeds them.'],
-    ['OLe', ['orth', 'right', 0.7], ['let', 'left', -0.7], 'exc', 'lexical', 'orthLetterExc', 'fbO', 'Orthographic lexicon → letters (feedback)', 'Active words feed excitation back to their own letters. This is one of the feedback connections the feedforward version removes.'],
-    ['LG', ['let', 'right', -0.4], ['gbuf', 'left', 1.6], 'exc', 'sub', '@parse', 'sub', 'Letters → graphemic parser', 'Once the first letter passes .21, an attention window moves left to right over the letter nodes, one position per step. The most active letter in each position is selected and grouped into graphemes.'],
-    ['GT', ['gbuf', 'top', 0], ['tla', 'bottom', 0], 'exc', 'sub', '@full', 'sub', 'Graphemic buffer → TLA network', 'The buffer is the input layer of the network. A grapheme placed in a slot is fully active (1.0) and stays active, whatever the activation of its letters.'],
-    ['PPe', ['phon', 'right', 1.6], ['phm', 'bottom', -3.6], 'exc', 'lexical', 'phonPhonemeExc', 'lex', 'Phonological lexicon → output buffer (excitation)', 'An active pronunciation excites each of its phonemes in its onset, vowel and coda slots, all at once.'],
-    ['PPi', ['phon', 'right', 0.8], ['phm', 'bottom', -2.6], 'inh', 'inhib', 'phonPhonemeInh', 'lex', 'Phonological lexicon → output buffer (inhibition)', 'An active pronunciation weakly inhibits every phoneme it does not contain.'],
-    ['PhPe', ['phm', 'bottom', -1.6], ['phon', 'right', 0], 'exc', 'lexical', 'phonemePhonExc', 'fbP', 'Output buffer → phonological lexicon (feedback, excitation)', 'Phonemes in the buffer, whichever route put them there, excite every pronunciation that contains them in that slot. This is how a pseudohomophone finds its base word.'],
-    ['PhPi', ['phm', 'bottom', -0.6], ['phon', 'right', -0.8], 'inh', 'inhib', 'phonemePhonInh', 'fbP', 'Output buffer → phonological lexicon (feedback, inhibition)', 'Phonemes in the buffer inhibit every pronunciation that does not contain them in that slot.'],
-    ['TP', ['tla', 'left', 2.4], ['phm', 'bottom', 3.4], 'exc', 'sub', 'tlaExc', 'sub', 'TLA network → output buffer', 'Every output node of the network sends its activation × this weight to the same phoneme in the buffer, on every cycle. It adds to whatever the lexical route is sending.'],
+    ['FLe', ['feat', 'bottom', -0.7], ['let', 'top', -0.7], 'exc', 'visual', 'featureLetterExc', 'vis', 'Features → letters (excitation)', 'Each feature excites every letter that has it. Features only send activation forward.'],
+    ['FLi', ['feat', 'bottom', 0.7], ['let', 'top', 0.7], 'inh', 'inhib', 'featureLetterInh', 'vis', 'Features → letters (inhibition)', 'Each feature inhibits every letter that lacks it, so only the letter that fits all 14 features rises.'],
+    ['LOe', ['let', 'left', 0.4], ['orth', 'right', 2.45], 'exc', 'lexical', 'letterOrthExc', 'lex', 'Letters → orthographic lexicon (excitation)', 'A letter excites every word that has it in that position. Null letters count: every word is eight letters long.'],
+    ['LOi', ['let', 'left', -0.4], ['orth', 'right', 1.65], 'inh', 'inhib', 'letterOrthInh', 'lex', 'Letters → orthographic lexicon (inhibition)', 'The same letter inhibits every word that does not have it in that position. One wrong letter outweighs seven right ones, so spelling neighbours stay silent unless phonology feeds them.'],
+    ['OLe', ['orth', 'right', 0.85], ['let', 'left', -1.2], 'exc', 'lexical', 'orthLetterExc', 'fbO', 'Orthographic lexicon → letters (feedback)', 'Active words feed excitation back to their own letters. This is one of the feedback connections the feedforward version removes.'],
+    ['LG', ['let', 'right', 0.4], ['gbuf', 'left', 0.72], 'exc', 'sub', '@parse', 'sub', 'Letters → graphemic parser', 'Once the first letter passes .21, an attention window moves left to right over the letter nodes, one position per step. The most active letter in each position is selected and grouped into graphemes.'],
+    ['GT', ['gbuf', 'bottom', -1.0], ['tla', 'top', -1.0], 'exc', 'sub', '@full', 'sub', 'Graphemic buffer → TLA network', 'The buffer is the input layer of the network. A grapheme placed in a slot is fully active (1.0) and stays active, whatever the activation of its letters.'],
+    ['PPe', ['phon', 'right', 0.95], ['phm', 'left', 1.3], 'exc', 'lexical', 'phonPhonemeExc', 'lex', 'Phonological lexicon → output buffer (excitation)', 'An active pronunciation excites each of its phonemes in its onset, vowel and coda slots, all at once.'],
+    ['PPi', ['phon', 'right', 0.15], ['phm', 'left', 0.5], 'inh', 'inhib', 'phonPhonemeInh', 'lex', 'Phonological lexicon → output buffer (inhibition)', 'An active pronunciation weakly inhibits every phoneme it does not contain.'],
+    ['PhPe', ['phm', 'left', -0.3], ['phon', 'right', -0.65], 'exc', 'lexical', 'phonemePhonExc', 'fbP', 'Output buffer → phonological lexicon (feedback, excitation)', 'Phonemes in the buffer, whichever route put them there, excite every pronunciation that contains them in that slot. This is how a pseudohomophone finds its base word.'],
+    ['PhPi', ['phm', 'left', -1.1], ['phon', 'right', -1.45], 'inh', 'inhib', 'phonemePhonInh', 'fbP', 'Output buffer → phonological lexicon (feedback, inhibition)', 'Phonemes in the buffer inhibit every pronunciation that does not contain them in that slot.'],
+    ['TP', ['tla', 'left', -2.4], ['phm', 'right', 1.6], 'exc', 'sub', 'tlaExc', 'sub', 'TLA network → output buffer', 'Every output node of the network sends its activation × this weight to the same phoneme in the buffer, on every cycle. It adds to whatever the lexical route is sending.'],
   ];
+  // weight chips: diagonal pathways get their chip beside the letter-node end, where the pathway is still level
+  const CHIP_AT = { LOe: 'a-left', LOi: 'a-left', OLe: 'b-left', LG: 'a-right' };
   for (const [id, from, to, kind, color, param, group, title, role] of PATHS) {
     const [a, da] = anchor(...from), [b, db] = anchor(...to);
     const k = Math.max(0.9, 0.45 * Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
     const p = new Pipe(scene, { kind, color, radius: 0.055 });
     p.setEnds(a, b, da.clone().multiplyScalar(k).setZ(0.35), db.clone().multiplyScalar(k).setZ(0.35));
     p.group = group; p.param = param; p.inh = kind === 'inh'; p.info = { title, role }; pipes[id] = p;
-    const chip = makeLabel('', { size: param[0] === '@' ? 0.28 : 0.32, font: 'mono', weight: 600, color: C[color], align: 'left' });
+    const at = CHIP_AT[id], chip = makeLabel('', { size: param[0] === '@' ? 0.28 : 0.32, font: 'mono', weight: 600, color: C[color], align: at && at.endsWith('left') ? 'right' : 'left' });
     p.point(0.5, V); const horiz = Math.abs(b.y - a.y) < 0.2;
-    chip.position.set(horiz ? Math.min(a.x, b.x) + 0.16 : V.x + 0.2, horiz ? V.y + 0.36 : V.y, 0.45); scene.add(chip); chips[id] = chip;
+    if (at) { const e = at[0] === 'a' ? a : b; chip.position.set(e.x + (at.endsWith('left') ? -0.15 : 0.15), e.y + 0.3, 0.45); }
+    else chip.position.set(horiz ? Math.min(a.x, b.x) + 0.16 : V.x + 0.2, horiz ? V.y + 0.36 : V.y, 0.45); scene.add(chip); chips[id] = chip;
     addHit(scene, Math.abs(b.x - a.x) + 0.6, Math.abs(b.y - a.y) + 0.5, (a.x + b.x) / 2, (a.y + b.y) / 2, { pipe: id }, 0.2);
   }
   { // output buffer → speech
     const p = new Pipe(scene, { kind: 'exc', color: 'ok', radius: 0.055 });
-    const [a] = anchor('phm', 'right', 0.6), [b] = anchor('speech', 'left', 0);
+    const [a] = anchor('phm', 'right', -0.6), [b] = anchor('speech', 'left', 0);
     p.setEnds(a, b, new THREE.Vector3(0.7, 0, 0.1), new THREE.Vector3(-0.7, 0, 0.1)); p.info = { title: 'Output buffer → speech', role: 'When the buffer has settled, the most active phoneme of each slot is read out, onset to coda.' }; pipes.PhS = p;
   }
   // one-to-one links between a spelling and its pronunciation, both ways, drawn on the outer side of the two lexicons
   const links = [];
   for (let i = 0; i < NROW + 2; i++) links.push({ up: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }), down: new Pipe(scene, { kind: 'exc', color: 'lexical', radius: 0.036 }) });
-  const linkChipU = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipU.position.set(comps.orth.left + 0.4, (comps.orth.top + comps.phon.bottom) / 2, 0.45); scene.add(linkChipU);
-  const linkChipD = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipD.position.set(comps.orth.left + 4.6, (comps.orth.top + comps.phon.bottom) / 2, 0.45); scene.add(linkChipD);
-  addHit(scene, 2.6, comps.phon.top - comps.orth.bottom, comps.orth.left - 1.2, (comps.phon.top + comps.orth.bottom) / 2, { pipe: 'OP' }, 0.2);
+  const lexHi = comps.orth.y > comps.phon.y ? comps.orth : comps.phon, lexLo = lexHi === comps.orth ? comps.phon : comps.orth, lexGap = (lexHi.bottom + lexLo.top) / 2;
+  const linkChipU = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipU.position.set(comps.orth.left + 0.4, lexGap, 0.45); scene.add(linkChipU);
+  const linkChipD = makeLabel('', { size: 0.3, font: 'mono', weight: 600, color: C.lexical, align: 'left' }); linkChipD.position.set(comps.orth.left + 4.6, lexGap, 0.45); scene.add(linkChipD);
+  addHit(scene, 2.6, lexHi.top - lexLo.bottom, comps.orth.left - 1.2, (lexHi.top + lexLo.bottom) / 2, { pipe: 'OP' }, 0.2);
   pipes.OP = { info: { title: 'Orthographic ↔ phonological lexicon', role: 'Each spelling is linked to its pronunciation by excitation in both directions, with no inhibition between the two levels. Homophones share one pronunciation unit. The downward link is feedback, and the feedforward version removes it.' } };
 
   scene.traverse(o => { if ((o.isMesh || o.isLine) && o.renderOrder === 0) o.renderOrder = 3; });
@@ -1600,7 +1605,7 @@ function createStage(host) {
     else if (named && !ps.done) { gbB.setText(`stopped at cycle ${sim.result.cycle} · ${ps.letters.length} of ${word.length} letters parsed`); gbB.setColor(cOk); }
     else if (ps.done) { gbB.setText(ps.parallel ? `all ${ps.letters.length} letters parsed at cycle ${ps.T0}` : `whole string parsed · started at cycle ${ps.T0}`); gbB.setColor(cSub); }
     else { gbB.setText(`letter ${ps.letters.length} of ${word.length} · next in ${Math.max(1, ps.nextAt - cyc)} cycles`); gbB.setColor(cSub); }
-    comps.tla.badge.setText(!subOn ? 'route switched off' : ps.started ? `output since cycle ${ps.T0} · weight ${fmtW(P.tlaExc, false)} into the buffer` : 'two layers, no hidden units');
+    comps.tla.badge.setText(!subOn ? 'route switched off' : ps.started ? `since cycle ${ps.T0} · × ${num(P.tlaExc, 3)} to the buffer` : 'two layers, no hidden units');
 
     const ppu = vp.pixelsPerUnit();
     const want = lodOn === null ? ppu > 38 : lodOn ? ppu > 34 : ppu > 38;
@@ -1650,7 +1655,7 @@ function createStage(host) {
         const x0 = lX(gr.from), x1 = lX(gr.to), xc = (x0 + x1) / 2, placed = gr.slot >= 0;
         br.visible = true; br.position.x = xc; br.scale.set(x1 - x0 + 0.86, 0.08, 1); br.material.color.copy(placed ? cSub : cInh);
         cn.visible = placed;
-        if (placed) { const a = cn.geometry.attributes.position; a.setXYZ(0, xc, gb.brY + 0.06, 0.01); a.setXYZ(1, gX(gr.slot), gb.slotY - 1.05, 0.01); a.needsUpdate = true; cn.material.color.copy(gr.trained ? cSub : cInh); }
+        if (placed) { const a = cn.geometry.attributes.position; a.setXYZ(0, xc, gb.brY - 0.06, 0.01); a.setXYZ(1, gX(gr.slot), gb.slotY + 0.55, 0.01); a.needsUpdate = true; cn.material.color.copy(gr.trained ? cSub : cInh); }
       }
       const lost = on ? parse.unplaced.map(g => g.text) : [];
       gb.lost.setText(lost.length ? `no slot left for “${lost.join('”, “')}”` : '');
@@ -1666,7 +1671,7 @@ function createStage(host) {
       void tv;
     }
     const cutShort = named && on && !ps.done && n < word.length;
-    gb.note.setText(cutShort ? `“${word.slice(n)}” never reached: the word was named first` : ''); gb.note.position.x = Math.min(3.2, Math.max(-3.2, (lX(n) + lX(word.length - 1)) / 2));
+    gb.note.setText(cutShort ? `“${word.slice(n)}” never reached: the word was named first` : ''); gb.note.position.x = lX(n) - 0.43;     // under the letters it never reached
     gb.lost.position.x = lX(Math.max(1, word.length) - 1) + 0.7;
   }
 
@@ -1698,7 +1703,7 @@ function createStage(host) {
           const row = model.wRows[j * model.NG + node]; if (!row) continue;
           let w = 0; for (let k = 0; k < row.o.length; k++) if (row.o[k] === oi) { w = row.w[k]; break; }
           if (Math.abs(w) < 0.25 || n >= MAXLINES) continue;
-          const ax = gX(j), ay = IN_Y + 0.39, bx = gX(s) - 0.68, by = candY(r), len = Math.hypot(bx - ax, by - ay), mag = Math.min(1, Math.abs(w) / 3);
+          const ax = gX(j), ay = IN_Y - 0.39, bx = gX(s) - 0.68, by = candY(r), len = Math.hypot(bx - ax, by - ay), mag = Math.min(1, Math.abs(w) / 3);
           P3.set(ax, ay, 0); Q.setFromAxisAngle(ZAX, Math.atan2(by - ay, bx - ax)); S3.set(len, 0.018 + 0.075 * mag, 1);
           tla.mesh.setMatrixAt(n, M4.compose(P3, Q, S3));
           tla.mesh.setColorAt(n, TMP.copy(cPanel).lerp(w > 0 ? cSub : cInh, 0.3 + 0.7 * mag));
@@ -1714,7 +1719,6 @@ function createStage(host) {
     const age = nt ? t - nt.t : 99;
     const showN = nt && age < 15 && on;
     if (showN) { tla.notice.setText(nt.text); tla.notice.setOpacity(Math.min(1, (15 - age) / 4)); } else tla.notice.setOpacity(0);
-    tla.inCap.setOpacity(showN ? 0 : 1);
     void dt; void named;
   }
 
@@ -1794,7 +1798,7 @@ const INFO = {
   tla: { title: 'TLA sublexical network', src: 'pp. 280–282, Appendix C',
     role: 'The two-layer assembly network of CDP: 768 grapheme nodes connected directly to 344 phoneme nodes, with no hidden units, trained with the delta rule on 7,383 words. Lines show the learned connections in use now: rose excites, violet inhibits, thicker is stronger. Its output is graded: an inconsistent spelling activates several phonemes at once, each as strongly as the training words support it. Every input connects to every output, so a coda grapheme can change the vowel.' },
   phm: { title: 'Phonological output buffer', src: 'pp. 279–283',
-    role: 'Where the two routes meet. One bucket per onset, vowel and coda slot shows the strongest phoneme rising toward the criterion line. Lexical and sublexical input are added together in the same units; the bucket colour and the two small bars underneath show which route is feeding it now (amber lexical, rose sublexical). Rival phonemes in a slot inhibit each other. There is no null phoneme, so the model stops by settling.' },
+    role: 'Where the two routes meet. One bucket per onset, vowel and coda slot shows the strongest phoneme rising toward the criterion line. Lexical and sublexical input are added together in the same units; the bucket colour and the two small bars above it show which route is feeding it now (amber lexical, rose sublexical). Rival phonemes in a slot inhibit each other. There is no null phoneme, so the model stops by settling.' },
   speech: { title: 'Speech (naming)', src: 'p. 283',
     role: 'Processing stops when at least one phoneme is above the naming criterion and, in every slot where none is, nothing changed by .0023 or more since the last cycle. The pronunciation is the strongest phoneme of each slot; consonants must be above the criterion, the vowel is taken as it is. The latency is that cycle number.' },
   sem: { title: 'Semantics', src: 'Fig. 4, p. 303',

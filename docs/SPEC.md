@@ -12,7 +12,7 @@ The paper wins in each case.
 
 | Topic | Prompt / notes said | Paper says | Followed |
 |---|---|---|---|
-| Layout | "Visual input is at the top" | Figure 4 (p. 280) puts print at the **bottom** and speech at the **top** | Figure 4 |
+| Layout | "Lay the model out like Figure 4" and "visual input is at the top" (the prompt contradicts itself) | Figure 4 (p. 280) puts print at the **bottom** and speech at the **top** | First built as Figure 4; **flipped to print at the top on the user's decision** (D14) |
 | TLA input size | 8 × 96 = 768 nodes | Same in the text (p. 281). The released weight file has 8 × **97** = 776 rows: the 97th is the unused "qqq" placeholder the user guide says must stay in the coda list | 776 rows; the placeholder is never activated, so behaviour is as published |
 | Training | Train the TLA network offline | The authors' own trained weights are in the release | Authors' weights, no retraining (D1) |
 | Surface dyslexia | "Frequency scaling 0.8 for MP, 1.0 for KT" | Also: phonological lexicon → buffer excitation .128 → **.055** and inhibition → **0** (p. 288) | All three changes |
@@ -196,6 +196,11 @@ whose stimuli are not in the release.
   DRC 1.2 language files, since the paper says the feature level is DRC's.
 - **D12. Strings that do not fit.** Graphemes beyond the third onset or fourth coda slot are left out and the
   app says so. Nothing is invented: whatever the mechanism then produces is shown, with the paper's reason.
+- **D14. Orientation: print at the top, speech at the bottom.** Figure 4 is drawn bottom-up, and the lab was first
+  built that way. The user found it confusing next to the DRC lab, which runs top-down (as Coltheart et al.'s Fig. 7
+  does), and decided on 2026-12-02 that it should read top to bottom. Every component and connection of Figure 4 is
+  kept; only the drawing direction changes, which is not a claim of the model. The legend says that Figure 4 itself
+  is drawn the other way round.
 - **D13. Two database entries.** `FALSE` and `TRUE` are upper-case in the release and are lower-cased here.
   The paper's remark that "a couple of errors in this database from CELEX … have been left in" (user guide)
   applies unchanged.
@@ -205,3 +210,5 @@ whose stimuli are not in the release.
 - 2026-12-02: the project lives inside the user's Comps folder (`Comps/Comps/cdp-plus-visualizer`), not in
   `~/Projects` as the master prompt says. The user chose this when asked.
 - 2026-12-02: the data is the authors' own release (CDP.zip, release 11/06), downloaded by the user.
+- 2026-12-02: the diagram reads top to bottom (print at the top), matching the DRC lab, instead of Figure 4's
+  bottom-up drawing (D14). This applies to every lab in the series.
