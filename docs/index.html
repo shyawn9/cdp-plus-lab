@@ -274,7 +274,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
       </details>
       <p class="note" id="dataNote"></p>
       <p class="note">Moving around: click and drag to slide the diagram (one finger on a trackpad). Pinch or scroll to zoom. Click a box to fly to it; Esc returns to the overview.</p>
-      <p class="note" id="buildNote">Build: 2026-12-02 14:21</p>
+      <p class="note" id="buildNote">Build: 2026-12-02 14:32</p>
     </section>
   </aside>
 
@@ -1206,13 +1206,15 @@ const Y0 = 13.2;                      // world y of the top edge of the input gr
 const LAYOUT = {
   feat: { x: 0, y: Y0 - 1.3, w: 11.6, h: 2.0, title: 'Visual feature units', color: 'visual' },
   let: { x: 0, y: Y0 - 4.4, w: 11.6, h: 3.0, title: 'Letter units', color: 'visual' },
-  orth: { x: -13.4, y: Y0 - 11.05, w: 9.6, h: 5.5, title: 'Orthographic input lexicon', color: 'lexical' },
-  phon: { x: -13.4, y: Y0 - 17.35, w: 9.6, h: 5.5, title: 'Phonological output lexicon', color: 'lexical' },
+  orth: { x: -11.9, y: Y0 - 11.05, w: 9.6, h: 5.5, title: 'Orthographic input lexicon', color: 'lexical' },
+  phon: { x: -11.9, y: Y0 - 17.35, w: 9.6, h: 5.5, title: 'Phonological output lexicon', color: 'lexical' },
   gbuf: { x: 15.7, y: Y0 - 10.5, w: 15.4, h: 4.4, title: 'Graphemic buffer', color: 'sub' },
   tla: { x: 15.7, y: Y0 - 17.0, w: 15.4, h: 6.2, title: 'Sublexical conversion system', sub: 'TLA network · learned', color: 'sub' },
   phm: { x: 0, y: Y0 - 23.1, w: 11.6, h: 4.8, title: 'Phonological output buffer', color: 'pool' },
   speech: { x: 10.6, y: Y0 - 23.1, w: 6.6, h: 2.6, title: 'Speech', color: 'ok' },
-  sem: { x: -4.6, y: Y0 - 14.2, w: 6.0, h: 2.4, title: 'Semantic system', color: 'faint', ghost: true },
+  // the semantic system is a general system, not part of either reading route: it sits outside the routes, on the
+  // far side of the lexical route it connects to (x = lexical frame's left edge − 0.9 gap − half its width)
+  sem: { x: -22.4, y: Y0 - 14.2, w: 5.0, h: 3.0, title: 'Semantic system', color: 'faint', ghost: true },
 };
 // The paper's own grouping of the components. pad = space around the members; left = extra room on the left
 // (the spelling ↔ sound links of the lexical route run there); the label sits in a band along the bottom edge.
@@ -1429,8 +1431,8 @@ function createStage(host) {
     speech.sub = makeLabel('', { size: 0.3, weight: 500, color: C.muted }); speech.sub.position.set(0, -0.9, 0.01); g.add(speech.sub);
     const s = comps.sem.g, sw = comps.sem.w / 2, sh = comps.sem.h / 2;
     dashes(s, [[-sw, sh], [sw, sh], [sw, -sh], [-sw, -sh], [-sw, sh]], 'muted');
-    for (const [t, y] of [['reading via word meaning', -0.22], ['part of the theory · not built', -0.62]]) { const l = makeLabel(t, { size: 0.3, weight: 600, color: C.muted }); l.position.set(0, y, 0.01); s.add(l); }
-    for (const [x1, y1, x2, y2] of [[comps.sem.left, comps.sem.y + 0.5, comps.orth.right, comps.orth.bottom + 0.6], [comps.sem.left, comps.sem.y - 0.5, comps.phon.right, comps.phon.top - 0.4]]) dashes(scene, [[x1, y1], [x2, y2]], 'muted', 0.045, 0.03);
+    for (const [t, y] of [['reading via word meaning', 0.05], ['part of the theory', -0.4], ['not built', -0.85]]) { const l = makeLabel(t, { size: 0.3, weight: 600, color: C.muted }); l.position.set(0, y, 0.01); s.add(l); }
+    for (const [x1, y1, x2, y2] of [[comps.sem.right, comps.sem.y + 0.9, comps.orth.left, comps.orth.top - 0.62], [comps.sem.right, comps.sem.y - 0.9, comps.phon.left, comps.phon.bottom + 0.32]]) dashes(scene, [[x1, y1], [x2, y2]], 'muted', 0.045, 0.03);
   }
 
   // ---- pathways between components (Figure 4, Appendix B): arrowhead = excitation, round end = inhibition ----

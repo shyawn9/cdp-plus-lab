@@ -236,6 +236,13 @@ whose stimuli are not in the release.
   system and its links with a dashed outline, labels it "reading via word meaning · part of the theory · not built",
   adds "Dashed: in the theory, not built" to the legend, and gives the reasons in its tooltip. No visible text says
   "Figure 4"; citations give pages instead.
+- **D19. Semantic system placement** (user decision, 2026-12-02). The semantic system sits on the far (left) side of the lexical route,
+  outside every group frame, level with the gap between the two lexicons; its dashed links meet the lexicons' outer
+  edges. It used to sit between the lexical and sublexical routes, which made it look like part of the reading
+  routes; it is a general system of word meaning, connected only to the lexicons. The lexical route moved 1.5 units
+  inward into the space it left. General rule for the series: components sit close together when they share a
+  system, rely directly on each other, or process at similar time points, and nothing sits between or inside
+  components it is not part of.
 - **D13. Two database entries.** `FALSE` and `TRUE` are upper-case in the release and are lower-cased here.
   The paper's remark that "a couple of errors in this database from CELEX … have been left in" (user guide)
   applies unchanged.
