@@ -10,9 +10,9 @@ flows. It is the second lab in a series; the first is the
 
 ## Open it
 
-- **Double-click `dist/cdp-plus-lab.html`.** It runs in any modern browser. It needs an internet connection the
-  first time, to load the Three.js 3D library and the fonts.
-- Online (once published): https://shyawn9.github.io/cdp-plus-lab/
+- **Online:** https://shyawn9.github.io/cdp-plus-lab/ (nothing to install; share this link).
+- **Double-click `dist/cdp-plus-lab.html`** (after a build). It runs in any modern browser. It needs an internet
+  connection the first time, to load the Three.js 3D library and the fonts.
 
 ## What's where
 
@@ -26,7 +26,7 @@ flows. It is the second lab in a series; the first is the
 | `src/app.js`, `src/common.js`, `index.html` | **CDP+ only.** Key moments and captions, inspector, hover and click, model controls. |
 | `src/ui3d.js`, `src/nav.js`, `src/player.js` | **Shared across the series**, with no knowledge of CDP+: drawing kit, head-on camera with drag-to-pan and pinch zoom, playback clock with the time warp, non-blocking key-press stepping, the cascade timeline. |
 | `src/data.js` | Lexicon, graphemes, phonemes, letter features and network weights, generated from `data/`. |
-| `data/cdp-release/` | The authors' own release (CDP.zip, release 11/06, from ccnl.psy.unipd.it/CDP.html): lexicon, grapheme lists, trained weights, parameter file, user guide. The Windows program itself is not included and is never run. |
+| `data/cdp-release/` | The authors' own release (CDP.zip, release 11/06, from ccnl.psy.unipd.it/CDP.html): lexicon, grapheme lists, trained weights, parameter file, user guide. Kept in the local folder only: download CDP.zip from the authors and put its text files here to regenerate `src/data.js`. The Windows program is never run. |
 | `tests/sanity.js` | Engine checks against the paper, each with its page. |
 | `tests/smoke_page.py` | Runs the whole page script headlessly through many strings, every model setting, inspector selections and rapid key presses. |
 

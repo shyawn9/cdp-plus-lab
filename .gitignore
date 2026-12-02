@@ -2,4 +2,5 @@
 dist/
 .claude/
 docs/MASTER_PROMPT.md
+data/cdp-release/
 __pycache__/
