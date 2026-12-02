@@ -3,7 +3,7 @@
 // Every value shown is read from the engine's recorded frames (src/cdp.js); nothing is scripted.
 import { PARAMS, VARIANTS, LESIONS, resolveOptions, NPOS, NLET, NFEAT, NSLOT, NPH, VSLOT, NONE, SLOT_NAMES } from './cdp.js';
 import { model, ipa, ipaStr, letterSym, phonSym, graphSym, SLOT_LONG, num, argmax } from './common.js';
-import { createStage } from './stage.js';
+import { createStage, GROUPS } from './stage.js';
 import { createPlayer, createTimeline } from './player.js';
 import { refreshLabels } from './ui3d.js';
 
@@ -41,7 +41,7 @@ const INFO = {
   tla: { title: 'TLA sublexical network', src: 'pp. 280–282, Appendix C',
     role: 'The two-layer assembly network of CDP: 768 grapheme nodes connected directly to 344 phoneme nodes, with no hidden units, trained with the delta rule on 7,383 words. Lines show the learned connections in use now: rose excites, violet inhibits, thicker is stronger. Its output is graded: an inconsistent spelling activates several phonemes at once, each as strongly as the training words support it. Every input connects to every output, so a coda grapheme can change the vowel.' },
   phm: { title: 'Phonological output buffer', src: 'pp. 279–283',
-    role: 'Where the two routes meet. One bucket per onset, vowel and coda slot shows the strongest phoneme rising toward the criterion line. Lexical and sublexical input are added together in the same units; the bucket colour and the two small bars above it show which route is feeding it now (amber lexical, rose sublexical). Rival phonemes in a slot inhibit each other. There is no null phoneme, so the model stops by settling.' },
+    role: 'Where the two routes meet, drawn in the mix of their two colours. One bucket per onset, vowel and coda slot shows the strongest phoneme rising toward the criterion line. Lexical and sublexical input are added together in the same units; the bucket colour and the two small bars above it show which route is feeding it now (amber lexical, rose sublexical). Rival phonemes in a slot inhibit each other. There is no null phoneme, so the model stops by settling.' },
   speech: { title: 'Speech (naming)', src: 'p. 283',
     role: 'Processing stops when at least one phoneme is above the naming criterion and, in every slot where none is, nothing changed by .0023 or more since the last cycle. The pronunciation is the strongest phoneme of each slot; consonants must be above the criterion, the vowel is taken as it is. The latency is that cycle number.' },
   sem: { title: 'Semantics', src: 'Fig. 4, p. 303',
@@ -477,7 +477,7 @@ function drawTimelineBase() {
     { name: 'Phonological lexicon', short: 'Phon. lexicon', color: '#ffb547', type: 'level', values: m.phon, onset: on.phon.active },
     { name: 'Graphemic parser', short: 'Parser', color: '#ff5aa0', type: 'steps', values: m.gbuf, marks },
     { name: 'TLA network output', short: 'TLA output', color: '#ff5aa0', type: 'level', values: m.tla, onset: on.tla.active },
-    { name: 'Output buffer', short: 'Buffer', color: '#6dfc9f', type: 'level', values: m.phm, onset: on.phm.active },
+    { name: 'Output buffer', short: 'Buffer', color: '#ff8774', type: 'level', values: m.phm, onset: on.phm.active },
   ], r.named ? r.cycle : 0);
   void w;
 }
@@ -617,6 +617,7 @@ function doHover() {
   else if (u && u.type === 'tla') { const a = ps.tla[u.s * NPH + u.id]; html = tipHTML(`Network output /${phonSym(u.id)}/, slot ${SLOT_NAMES[u.s]}`, 'One of the 43 phoneme nodes of this slot. Its strength reflects how consistently the graphemes now in the buffer went with this phoneme in the training words.', `output ${f3(a)} → sends ${(P.tlaExc * a).toFixed(4)} to the buffer on every cycle\nall candidates here: ${candText(ps.tla, u.s, 4)}`, 'pp. 281–283, Appendix C', 'Click to see the weights behind it'); }
   else if (p.conn) { const c = p.conn; html = tipHTML(`Learned connection: “${graphSym(c.node)}” in ${SLOT_NAMES[c.from]} → /${phonSym(c.ph)}/ in ${SLOT_NAMES[c.to]}`, c.from === c.to ? 'A grapheme feeding a phoneme in its own slot.' : 'A connection across slots: this is how the surrounding letters change a phoneme (context).', `weight ${c.w >= 0 ? '+' : '−'}${Math.abs(c.w).toFixed(3)} · ${c.w >= 0 ? 'excites' : 'inhibits'}`, 'p. 281, Appendix C'); }
   else if (p.pipe && stage.pipes[p.pipe]) { const inf = stage.pipes[p.pipe].info; html = tipHTML(inf.title, inf.role, null, 'Fig. 4, Appendix B'); }
+  else if (p.group && GROUPS[p.group]) { const G = GROUPS[p.group]; html = tipHTML(G.title, G.role, `members: ${G.members.map(k => INFO[k].title.replace(/ \(.*\)$/, '')).join(', ')}`, G.page); }
   else if (p.component) { const m = INFO[p.component]; html = tipHTML(m.title, m.role, null, m.src, 'Click to zoom in'); }
   sceneEl.classList.toggle('hot', !!(u && UNIT_TYPES.includes(u.type) || p.component));
   stage.setHover(p.component);

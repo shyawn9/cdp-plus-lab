@@ -201,6 +201,27 @@ whose stimuli are not in the release.
   does), and decided on 2026-12-02 that it should read top to bottom. Every component and connection of Figure 4 is
   kept; only the drawing direction changes, which is not a claim of the model. The legend says that Figure 4 itself
   is drawn the other way round.
+- **D15. Layout by processing stage and by the paper's own groups** (user request, 2026-12-02). The paper groups the
+  components into four units, and the diagram draws each as a tinted, labelled frame:
+  - *Shared input*: the feature and letter levels. They are levels of DRC's network, counted in the lexical route
+    (p. 279), but the letter level is also the sublexical route's input (p. 282), so they sit above both routes.
+  - *Lexical route*: orthographic and phonological lexicons, DRC's interactive-activation network "up to and including
+    the phonological lexicon" (p. 280).
+  - *Sublexical route*: graphemic buffer (Houghton & Zorzi, 2003) and TLA network (Zorzi et al., 1998), with serial
+    parsing (pp. 279–282).
+  - *Where the routes meet*: the phonological output buffer, "the point of interaction between the two routes", where
+    their activation is summed (pp. 279, 283).
+
+  Tiers run top to bottom in processing order. The two routes stand side by side; each route's first stage
+  (orthographic lexicon, graphemic buffer) starts on the same line and its last stage ends on the same line, and the
+  output buffer sits below both. Boxes inside a group are close together (0.8 units); groups are separated by wider
+  gaps. Speech sits beside the buffer it reads from. Semantics, not implemented, sits outside every group beside the
+  lexical route, as in Figure 4. The overview is about 25% smaller than before (24 px per unit at 1440 × 900),
+  so the text that matters (lexicon letters, network strengths, buffer values, chips) was enlarged.
+- **D16. Colour follows the same grouping.** Cyan = shared input; amber = lexical route; rose = sublexical route;
+  coral (#ff8774, the mix of amber and rose) = the output buffer, because the paper's claim about it is that the two
+  routes' activation is added together there (p. 283); green = only the naming criterion and named output; violet =
+  inhibition. Before this, the output buffer was green, which in this series means "criterion reached".
 - **D13. Two database entries.** `FALSE` and `TRUE` are upper-case in the release and are lower-cased here.
   The paper's remark that "a couple of errors in this database from CELEX … have been left in" (user guide)
   applies unchanged.
@@ -212,3 +233,4 @@ whose stimuli are not in the release.
 - 2026-12-02: the data is the authors' own release (CDP.zip, release 11/06), downloaded by the user.
 - 2026-12-02: the diagram reads top to bottom (print at the top), matching the DRC lab, instead of Figure 4's
   bottom-up drawing (D14). This applies to every lab in the series.
+- 2026-12-02: spacing, position and colour follow the paper's theoretical grouping of the components (D15, D16).
